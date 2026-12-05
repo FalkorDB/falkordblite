@@ -163,7 +163,7 @@ def ensure_build_sources():
             module_version = None
         if not module_path.is_file() or module_version != expected_module:
             raise RuntimeError(
-                f'FalkorDB module does not match requested version {FALKORDB_VERSION}'
+                f'FalkorDB module does not match requested build {expected_module}'
             )
 
 

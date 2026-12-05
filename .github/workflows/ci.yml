@@ -11,6 +11,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# The manylinux_2_34 images the Linux wheels are built in, pinned by digest.
+env:
+  MANYLINUX_X86_64: quay.io/pypa/manylinux_2_34_x86_64@sha256:c155e424518c56d35fb5477c471e67952fdb04a734dde8e8c705cc07f8e50dba
+  MANYLINUX_AARCH64: quay.io/pypa/manylinux_2_34_aarch64@sha256:b1cbe75a43cfeeb7289a8053cb22299a7c205577a2e4bb6f7ec945f2070862fe
+
 jobs:
   test:
     name: Test on Python ${{ matrix.python-version }}
@@ -45,7 +50,7 @@ jobs:
         path: |
           falkordb.so
           falkordb.version
-        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}-flavor
     
     - name: Install build dependencies
       run: |
@@ -124,7 +129,7 @@ jobs:
         path: |
           falkordb.so
           falkordb.version
-        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}-flavor
     
     - name: Install build dependencies
       run: |
@@ -231,7 +236,8 @@ jobs:
     # Ubuntu 22.04, Debian 12, RHEL 9 and Amazon Linux 2023.
     - name: Build manylinux wheel
       run: |
-        docker run --rm -v "$PWD:/io" -w /io "quay.io/pypa/manylinux_2_34_$(uname -m)" \
+        image_var="MANYLINUX_$(uname -m | tr a-z A-Z)"
+        docker run --rm -v "$PWD:/io" -w /io "${!image_var}" \
           build_scripts/build_manylinux_wheel.sh "${{ matrix.python-version }}"
         sudo chown -R "$(id -u):$(id -g)" .
     
@@ -278,7 +284,8 @@ jobs:
     # Ubuntu 22.04, Debian 12, RHEL 9 and Amazon Linux 2023.
     - name: Build manylinux wheel
       run: |
-        docker run --rm -v "$PWD:/io" -w /io "quay.io/pypa/manylinux_2_34_$(uname -m)" \
+        image_var="MANYLINUX_$(uname -m | tr a-z A-Z)"
+        docker run --rm -v "$PWD:/io" -w /io "${!image_var}" \
           build_scripts/build_manylinux_wheel.sh "${{ matrix.python-version }}"
         sudo chown -R "$(id -u):$(id -g)" .
     
@@ -321,7 +328,7 @@ jobs:
         path: |
           falkordb.so
           falkordb.version
-        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}-flavor
     
     - name: Install build dependencies
       run: |

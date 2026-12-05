@@ -29,7 +29,7 @@ if [ "$(uname -m)" = "x86_64" ]; then
 fi
 
 # A build tree left by another Python or platform would leak into the wheel.
-rm -rf build "src/falkordblite.egg-info"
+rm -rf build falkordblite.egg-info
 mkdir -p dist wheelhouse.tmp
 
 "$PYTHON" -m pip install --quiet --upgrade pip setuptools wheel
