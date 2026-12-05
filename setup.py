@@ -131,9 +131,16 @@ def _redis_source_tag():
         return None
 
 
+def _falkordb_module_marker():
+    """What falkordb.version records: the release AND the module flavor, so a
+    cached module of another flavor (e.g. the generic Linux build that older
+    versions downloaded) is replaced rather than reused."""
+    return f'{FALKORDB_VERSION} {_falkordb_module_name()}'
+
+
 def ensure_build_sources():
     """Ensure cached sources and binaries match the versions recorded in NOTICE."""
-    _falkordb_module_name()
+    expected_module = _falkordb_module_marker()
     module_path = pathlib.Path(BASEPATH) / 'falkordb.so'
     module_version_path = pathlib.Path(BASEPATH) / 'falkordb.version'
 
@@ -147,16 +154,16 @@ def ensure_build_sources():
         module_version = module_version_path.read_text(encoding='utf-8').strip()
     except FileNotFoundError:
         module_version = None
-    if not module_path.is_file() or module_version != FALKORDB_VERSION:
-        logger.debug('Downloading FalkorDB module version %s', FALKORDB_VERSION)
+    if not module_path.is_file() or module_version != expected_module:
+        logger.debug('Downloading FalkorDB module %s', expected_module)
         download_falkordb_module()
         try:
             module_version = module_version_path.read_text(encoding='utf-8').strip()
         except FileNotFoundError:
             module_version = None
-        if not module_path.is_file() or module_version != FALKORDB_VERSION:
+        if not module_path.is_file() or module_version != expected_module:
             raise RuntimeError(
-                f'FalkorDB module does not match requested version {FALKORDB_VERSION}'
+                f'FalkorDB module does not match requested build {expected_module}'
             )
 
 
@@ -209,10 +216,15 @@ def _falkordb_module_name():
         else:
             raise Exception(f'Unsupported macOS architecture: {machine}')
     elif system == 'linux':
+        # The RHEL 9 builds, not the generic ones: they need only glibc 2.34 and
+        # GLIBCXX_3.4.29, so they load on Ubuntu 22.04, Debian 12, RHEL 9 and
+        # Amazon Linux 2023. The generic builds (Debian trixie toolchain) need
+        # glibc 2.38 and GLIBCXX_3.4.31 and fail to load on all of those. The
+        # wheels are built in manylinux_2_34 to match (see build_scripts).
         if machine in ['x86_64', 'amd64']:
-            module_name = 'falkordb-x64.so'
+            module_name = 'falkordb-rhel9-x64.so'
         elif machine in ['aarch64', 'arm64']:
-            module_name = 'falkordb-arm64v8.so'
+            module_name = 'falkordb-rhel9-arm64v8.so'
         else:
             raise Exception(f'Unsupported Linux architecture: {machine}')
     else:
@@ -236,7 +248,7 @@ def download_falkordb_module():
             with open(module_path, 'wb') as out_file:
                 out_file.write(response.read())
         pathlib.Path(BASEPATH, 'falkordb.version').write_text(
-            FALKORDB_VERSION + '\n', encoding='utf-8'
+            _falkordb_module_marker() + '\n', encoding='utf-8'
         )
         print(f'FalkorDB module downloaded to {module_path}')
     except Exception as e:

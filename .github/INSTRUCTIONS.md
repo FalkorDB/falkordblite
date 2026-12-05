@@ -204,8 +204,8 @@ Canonical versions are defined in **`versions.cfg`** at the repo root — edit t
 
 ### Platform-Specific Builds
 The build process automatically detects platform and downloads appropriate FalkorDB module:
-- **Linux x86_64**: falkordb-x64.so
-- **Linux ARM64**: falkordb-arm64v8.so
+- **Linux x86_64**: falkordb-rhel9-x64.so (glibc 2.34; wheels are built in manylinux_2_34)
+- **Linux ARM64**: falkordb-rhel9-arm64v8.so
 - **macOS ARM64**: falkordb-macos-arm64v8.so
 - **macOS x86_64**: Unsupported (native x86_64 binaries are not available)
 
