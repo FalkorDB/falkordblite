@@ -46,6 +46,7 @@ rm -rf build falkordblite.egg-info
 if [ -f redis.submodule/Makefile ]; then
     make -C redis.submodule distclean >/dev/null
 fi
+rm -rf wheelhouse.tmp  # a failed earlier run may have left a wheel there
 mkdir -p dist wheelhouse.tmp
 
 "$PYTHON" -m pip install --quiet --upgrade pip setuptools wheel
