@@ -46,7 +46,7 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             def refresh_falkordb():
                 module_path.write_bytes(b'new module')
                 (root / 'falkordb.version').write_text(
-                    setup.FALKORDB_VERSION + '\n', encoding='utf-8'
+                    setup._falkordb_module_marker() + '\n', encoding='utf-8'
                 )
 
             with patch.object(setup, 'BASEPATH', directory), \
@@ -71,7 +71,7 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             module_path = root / 'falkordb.so'
             module_path.write_bytes(b'module')
             (root / 'falkordb.version').write_text(
-                setup.FALKORDB_VERSION + '\n', encoding='utf-8'
+                setup._falkordb_module_marker() + '\n', encoding='utf-8'
             )
 
             with patch.object(setup, 'BASEPATH', directory), \
@@ -82,6 +82,46 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
 
             redis.assert_not_called()
             falkordb.assert_not_called()
+
+    def test_cached_module_of_another_flavor_is_refreshed(self):
+        # A cache from before the switch to the RHEL 9 Linux builds holds the generic
+        # module under the same release: its marker names no (or another) flavor, so
+        # it must be replaced, not reused.
+        setup = load_setup()
+        for stale in (setup.FALKORDB_VERSION, f'{setup.FALKORDB_VERSION} falkordb-x64.so'):
+            with self.subTest(stale=stale), tempfile.TemporaryDirectory() as directory, \
+                    patch('platform.system', return_value='Linux'), \
+                    patch('platform.machine', return_value='x86_64'):
+                root = Path(directory)
+                redis_path = root / 'redis.submodule'
+                redis_path.mkdir()
+                (redis_path / 'FALKORDBLITE_VERSION').write_text(
+                    setup.REDIS_VERSION + '\n', encoding='utf-8'
+                )
+                module_path = root / 'falkordb.so'
+                module_path.write_bytes(b'generic module')
+                (root / 'falkordb.version').write_text(stale + '\n', encoding='utf-8')
+
+                def refresh_falkordb():
+                    module_path.write_bytes(b'rhel9 module')
+                    (root / 'falkordb.version').write_text(
+                        setup._falkordb_module_marker() + '\n', encoding='utf-8'
+                    )
+
+                with patch.object(setup, 'BASEPATH', directory), \
+                        patch.object(setup, 'REDIS_PATH', str(redis_path)), \
+                        patch.object(setup, 'download_redis_submodule') as redis, \
+                        patch.object(setup, 'download_falkordb_module',
+                                     side_effect=refresh_falkordb) as falkordb:
+                    setup.ensure_build_sources()
+
+                redis.assert_not_called()
+                falkordb.assert_called_once_with()
+                self.assertEqual(module_path.read_bytes(), b'rhel9 module')
+                self.assertEqual(
+                    (root / 'falkordb.version').read_text(encoding='utf-8').strip(),
+                    f'{setup.FALKORDB_VERSION} falkordb-rhel9-x64.so',
+                )
 
     def test_prerelease_tag_uses_recorded_source_tag_not_version_header(self):
         with patch.dict(os.environ, {'REDIS_VERSION': '8.0-rc1'}, clear=True):
@@ -97,7 +137,7 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             )
             (root / 'falkordb.so').write_bytes(b'module')
             (root / 'falkordb.version').write_text(
-                setup.FALKORDB_VERSION + '\n', encoding='utf-8'
+                setup._falkordb_module_marker() + '\n', encoding='utf-8'
             )
 
             with patch.object(setup, 'BASEPATH', directory), \
@@ -143,8 +183,8 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
     def test_selected_version_is_used_on_all_platforms(self):
         platforms = (
             ('Darwin', 'arm64', 'falkordb-macos-arm64v8.so'),
-            ('Linux', 'x86_64', 'falkordb-x64.so'),
-            ('Linux', 'aarch64', 'falkordb-arm64v8.so'),
+            ('Linux', 'x86_64', 'falkordb-rhel9-x64.so'),
+            ('Linux', 'aarch64', 'falkordb-rhel9-arm64v8.so'),
         )
         for override in (None, 'v-test'):
             with self.subTest(override=override), patch.dict(

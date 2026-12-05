@@ -58,7 +58,8 @@ print(result.result_set)  # [['Alice']]
 The falkordblite module requires **Python 3.12 or higher**. Python 3.12 through
 3.15 are tested.
 
-Wheels are provided for Linux x86_64 and ARM64, and macOS 12 or later
+Wheels are provided for Linux x86_64 and ARM64 with glibc 2.34 or later
+(Ubuntu 22.04, Debian 12, RHEL 9, Amazon Linux 2023 and newer), and macOS 12 or later
 on Apple Silicon with a native ARM64 Python. Windows and Intel macOS are not
 supported. Building from source requires a C compiler and `make`, and downloads
 the platform-specific FalkorDB module from GitHub.

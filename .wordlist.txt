@@ -175,3 +175,5 @@ xcode
 xxHash
 yaml
 yml
+glibc
+Amazon

@@ -11,6 +11,78 @@ on:
         default: 'false'
 
 jobs:
+  build-wheels-linux:
+    name: Build manylinux wheels on ${{ matrix.os }} Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        python-version: ['3.12', '3.13', '3.14', '3.15']
+      fail-fast: false
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: Load versions
+      run: cat versions.cfg >> "$GITHUB_ENV"
+
+    - name: Cache FalkorDB module
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          falkordb.so
+          falkordb.version
+        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}-rhel9
+
+    # In the manylinux_2_34 image (glibc 2.34), so the wheel also runs on
+    # Ubuntu 22.04, Debian 12, RHEL 9 and Amazon Linux 2023.
+    - name: Build manylinux wheel
+      run: |
+        docker run --rm -v "$PWD:/io" -w /io "quay.io/pypa/manylinux_2_34_$(uname -m)" \
+          build_scripts/build_manylinux_wheel.sh "${{ matrix.python-version }}"
+        sudo chown -R "$(id -u):$(id -g)" .
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: wheel-${{ matrix.os }}-${{ matrix.python-version }}
+        path: dist/*.whl
+
+  test-wheels-linux:
+    name: Test manylinux wheels on ${{ matrix.os }} Python ${{ matrix.python-version }}
+    needs: build-wheels-linux
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        # The oldest glibc the wheels support, and the newest runner.
+        os: [ubuntu-22.04, ubuntu-22.04-arm, ubuntu-24.04, ubuntu-24.04-arm]
+        python-version: ['3.12', '3.13', '3.14', '3.15']
+      fail-fast: false
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: wheel-${{ endsWith(matrix.os, '-arm') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}-${{ matrix.python-version }}
+        path: dist/
+
+    - name: Test wheel
+      working-directory: ${{ runner.temp }}
+      run: |
+        python -m venv wheel-test
+        wheel-test/bin/python -m pip install "$GITHUB_WORKSPACE"/dist/*.whl
+        cp "$GITHUB_WORKSPACE/verify_install.py" .
+        wheel-test/bin/python verify_install.py
+
   build-wheels:
     name: Build wheels on ${{ matrix.os }} Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
@@ -20,7 +92,7 @@ jobs:
       contents: read
     strategy:
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]  # macos-latest is ARM64 (Apple Silicon)
+        os: [macos-latest]  # ARM64 (Apple Silicon); Linux wheels: build-wheels-linux
         python-version: ['3.12', '3.13', '3.14', '3.15']
       fail-fast: false
     
@@ -49,12 +121,6 @@ jobs:
           falkordb.version
         key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}
     
-    - name: Install build dependencies (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y build-essential gcc make python3-dev
-    
     - name: Install build dependencies (macOS)
       if: runner.os == 'macOS'
       run: |
@@ -70,10 +136,6 @@ jobs:
         pip install setuptools wheel build
         pip install -r requirements.txt
     
-    - name: Install auditwheel (Linux)
-      if: runner.os == 'Linux'
-      run: pip install auditwheel
-    
     - name: Install delocate (macOS)
       if: runner.os == 'macOS'
       run: pip install delocate
@@ -85,12 +147,6 @@ jobs:
     - name: Build wheel
       run: |
         python setup.py bdist_wheel
-    
-    - name: Repair wheel with auditwheel (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        auditwheel repair dist/*.whl -w dist/
-        rm dist/*-linux_*.whl  # Remove the original unrepaired wheel
     
     - name: Repair wheel with delocate (macOS)
       if: runner.os == 'macOS'
@@ -156,7 +212,7 @@ jobs:
       contents: read
     strategy:
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
         python-version: ['3.12', '3.13', '3.14', '3.15']
       fail-fast: false
 
@@ -196,7 +252,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    needs: [build-wheels, build-sdist, test-sdist]
+    needs: [build-wheels, build-wheels-linux, test-wheels-linux, build-sdist, test-sdist]
     runs-on: ubuntu-latest
     if: github.event_name == 'release' || github.event.inputs.publish == 'true'
     permissions:

@@ -213,41 +213,27 @@ jobs:
     - name: Load versions
       run: cat versions.cfg >> "$GITHUB_ENV"
     
-    - name: Cache Redis submodule
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: redis.submodule
-        key: redis-${{ env.REDIS_VERSION }}-linux-x64
-    
     - name: Cache FalkorDB module
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: |
           falkordb.so
           falkordb.version
-        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-    
-    - name: Install build dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y build-essential gcc make python3-dev
-        python -m pip install --upgrade pip
-        pip install setuptools wheel build certifi auditwheel
-        pip install -r requirements.txt
+        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}-rhel9
     
     - name: Build source distribution
       if: matrix.python-version == '3.12'
       run: |
+        python -m pip install --upgrade pip setuptools wheel
         python setup.py sdist
     
-    - name: Build wheel
+    # In the manylinux_2_34 image (glibc 2.34), so the wheel also runs on
+    # Ubuntu 22.04, Debian 12, RHEL 9 and Amazon Linux 2023.
+    - name: Build manylinux wheel
       run: |
-        python setup.py bdist_wheel
-
-    - name: Repair wheel
-      run: |
-        auditwheel repair dist/*.whl -w dist/
-        rm dist/*-linux_*.whl
+        docker run --rm -v "$PWD:/io" -w /io "quay.io/pypa/manylinux_2_34_$(uname -m)" \
+          build_scripts/build_manylinux_wheel.sh "${{ matrix.python-version }}"
+        sudo chown -R "$(id -u):$(id -g)" .
     
     - name: Upload artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -274,41 +260,27 @@ jobs:
     - name: Load versions
       run: cat versions.cfg >> "$GITHUB_ENV"
     
-    - name: Cache Redis submodule
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: redis.submodule
-        key: redis-${{ env.REDIS_VERSION }}-linux-arm64
-    
     - name: Cache FalkorDB module
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: |
           falkordb.so
           falkordb.version
-        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-    
-    - name: Install build dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y build-essential gcc make python3-dev
-        python -m pip install --upgrade pip
-        pip install setuptools wheel build certifi auditwheel
-        pip install -r requirements.txt
+        key: falkordb-${{ env.FALKORDB_VERSION }}-${{ runner.os }}-${{ runner.arch }}-rhel9
     
     - name: Build source distribution
       if: matrix.python-version == '3.12'
       run: |
+        python -m pip install --upgrade pip setuptools wheel
         python setup.py sdist
     
-    - name: Build wheel
+    # In the manylinux_2_34 image (glibc 2.34), so the wheel also runs on
+    # Ubuntu 22.04, Debian 12, RHEL 9 and Amazon Linux 2023.
+    - name: Build manylinux wheel
       run: |
-        python setup.py bdist_wheel
-
-    - name: Repair wheel
-      run: |
-        auditwheel repair dist/*.whl -w dist/
-        rm dist/*-linux_*.whl
+        docker run --rm -v "$PWD:/io" -w /io "quay.io/pypa/manylinux_2_34_$(uname -m)" \
+          build_scripts/build_manylinux_wheel.sh "${{ matrix.python-version }}"
+        sudo chown -R "$(id -u):$(id -g)" .
     
     - name: Upload artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -379,7 +351,7 @@ jobs:
   test-wheel-linux:
     name: Test Wheel on Linux Python ${{ matrix.python-version }}
     needs: build-wheels-linux
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04  # the oldest glibc the wheels support
     permissions:
       contents: read
     strategy:
@@ -449,7 +421,7 @@ jobs:
   test-wheel-linux-arm:
     name: Test Wheel on Linux ARM64 Python ${{ matrix.python-version }}
     needs: [build-wheels-linux-arm, build-wheels-linux]
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-22.04-arm  # the oldest glibc the wheels support
     permissions:
       contents: read
     strategy:
