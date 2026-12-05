@@ -39,8 +39,13 @@ if [ "$(uname -m)" = "x86_64" ]; then
     export LDFLAGS="${LDFLAGS:-} -march=x86-64 -mtune=generic -B$STARTFILES"
 fi
 
-# A build tree left by another Python or platform would leak into the wheel.
+# A build tree left by another Python or platform would leak into the wheel. That
+# includes redis objects built on the host: redis rebuilds when its flags change,
+# not when the compiler or glibc does.
 rm -rf build falkordblite.egg-info
+if [ -f redis.submodule/Makefile ]; then
+    make -C redis.submodule distclean >/dev/null
+fi
 mkdir -p dist wheelhouse.tmp
 
 "$PYTHON" -m pip install --quiet --upgrade pip setuptools wheel
