@@ -41,15 +41,16 @@ The wheel aggregates the BSD-3-Clause Python wrapper and separately licensed
 binaries. The wrapper runs the server as a separate process and communicates
 with it over a socket. The binaries retain their upstream license terms:
 
-- Redis (redislite/bin/redis-server and redislite/bin/redis-cli): Redis Source
-  Available License 2.0 (RSALv2), Server Side Public License v1 (SSPL-1.0), or
-  GNU Affero General Public License v3 (AGPL-3.0-only), at the licensee's choice.
-  See LICENSES/Redis-LICENSE.txt.
-  Portions remain under BSD-3-Clause; see LICENSES/Redis-REDISCONTRIBUTIONS.txt.
-- Hiredis (bundled in redis-cli): BSD-3-Clause. See LICENSES/hiredis-COPYING.
-- Redis-linked libraries: Lua (MIT), linenoise (BSD-2-Clause), xxHash and TRE
-  (BSD-2-Clause), fpconv (BSL-1.0), and hdr_histogram (CC0-1.0 or BSD-2-Clause).
-  See their respective files under LICENSES/Redis-*.
+- Valkey (redislite/bin/valkey-server and redislite/bin/valkey-cli):
+  BSD-3-Clause. See LICENSES/Valkey-COPYING. A few source files carry MIT,
+  CC0-1.0, Zlib, ISC, or BSD-2-Clause terms; LICENSES/Valkey-REUSE.toml maps
+  each to its copyright holders and license, with the texts in
+  LICENSES/Valkey-SPDX-*.
+- libvalkey (bundled in valkey-cli): BSD-3-Clause.
+  See LICENSES/Valkey-libvalkey-COPYING.
+- Valkey-linked libraries: Lua (MIT), linenoise (BSD-2-Clause), LZ4
+  (BSD-2-Clause), fpconv (BSL-1.0), fast_float (MIT), and hdr_histogram
+  (CC0-1.0 and BSD-2-Clause). See their respective files under LICENSES/Valkey-*.
 - FalkorDB (redislite/bin/falkordb.so): Server Side Public License v1 (SSPL-1.0)
   or GNU Affero General Public License v3 (AGPL-3.0-only), at the licensee's
   choice. See LICENSES/FalkorDB-LICENSE, LICENSES/FalkorDB-LICENSE-SSPL, and
@@ -66,4 +67,4 @@ The Python wrapper also depends on psutil, which is distributed separately
 under the BSD-3-Clause license and is copyrighted by Jay Loden, Dave Daeschler,
 and Giampaolo Rodola.
 
-See NOTICE for the exact Redis and FalkorDB source tags and upstream notices.
+See NOTICE for the exact Valkey and FalkorDB source tags and upstream notices.

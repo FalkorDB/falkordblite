@@ -35,14 +35,14 @@ class TestRedisliteClient(unittest.TestCase):
 
     def _redis_server_processes(self):
         """
-        Return count of process objects for all redis-server processes started
+        Return count of process objects for all valkey-server processes started
         by the current user.
         :return:
         """
         processes = []
         for proc in psutil.process_iter():
             try:
-                if proc.name() == 'redis-server':
+                if proc.name() == 'valkey-server':
                     if proc.username() == getpass.getuser():
                         processes.append(proc)
             except psutil.NoSuchProcess:
@@ -235,12 +235,12 @@ class TestRedisliteClient(unittest.TestCase):
         pid = r.pid
         redis_dir = r.redis_dir
 
-        self.logger.debug('Making sure the redis-server is running')
+        self.logger.debug('Making sure the valkey-server is running')
         p = psutil.Process(pid)
         self.assertTrue(p.is_running())
 
         self.logger.debug(
-            'Shuting down the first instance, redis-server should remain '
+            'Shuting down the first instance, valkey-server should remain '
             'running due to the other connection.'
         )
         r._cleanup()
@@ -262,7 +262,7 @@ class TestRedisliteClient(unittest.TestCase):
         )
 
         self.logger.debug(
-            'Shutting down  the second instance, the redis-server should '
+            'Shutting down  the second instance, the valkey-server should '
             'be gone after the connection terminates'
         )
         self.logger.debug(
