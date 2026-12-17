@@ -21,7 +21,7 @@ fi
 
 # The manylinux_2_34 image (AlmaLinux 9) targets x86-64-v2 by default, which auditwheel
 # rightly refuses for a manylinux x86_64 wheel: it would break CPUs and VMs (e.g. QEMU's
-# qemu64 model) without SSE4.2. So build redis for the baseline. Redis passes
+# qemu64 model) without SSE4.2. So build Valkey for the baseline. Valkey passes
 # CFLAGS/LDFLAGS on to its bundled deps (LTO needs them at link time too).
 #
 # glibc's startup objects (crt1.o and friends) carry an "ISA needed: x86-64-v2" note
@@ -40,11 +40,11 @@ if [ "$(uname -m)" = "x86_64" ]; then
 fi
 
 # A build tree left by another Python or platform would leak into the wheel. That
-# includes redis objects built on the host: redis rebuilds when its flags change,
+# includes Valkey objects built on the host: Valkey rebuilds when its flags change,
 # not when the compiler or glibc does.
 rm -rf build falkordblite.egg-info
-if [ -f redis.submodule/Makefile ]; then
-    make -C redis.submodule distclean >/dev/null
+if [ -f valkey.submodule/Makefile ]; then
+    make -C valkey.submodule distclean >/dev/null
 fi
 rm -rf wheelhouse.tmp  # a failed earlier run may have left a wheel there
 mkdir -p dist wheelhouse.tmp

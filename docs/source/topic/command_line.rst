@@ -1,15 +1,11 @@
-Using the Redis Server directly
-===============================
-The `redis-server` application that is built by :mod:`redislite` during it's installation is installed into the
-scripts directory during the installation.  This binary is a complete redis server and can be used independent of
-the :mod:`redislite` module.
+Using the Valkey server directly
+================================
 
-Since redis-lite installs an actual redis-server it is possible to use the :mod:`redislite` `redis-server` binary
-directly and use more complex configurations than those created automatically by the :class:`redislite.Redis()` and
-:class:`redislite.StrictRedis()` classes.
+FalkorDBLite installs ``valkey-server`` and ``valkey-cli`` in the Python
+environment's scripts directory. You can run them independently of
+:mod:`redislite` or use ``valkey-cli -s /path/to/redis.socket`` to connect to
+an embedded instance.
 
-It is also possible to start the `redis-server` process with no arguments and use it with the unpatched :mod:`redis`
-module.
-
-See the `Redis documentation <http://redis.io/documentation>`_ for details about how to configure and run the
-`redis-server` directly.
+See the `Valkey documentation <https://valkey.io/topics/>`_ for server
+configuration. The unpatched :mod:`redis` Python client still works with
+Valkey.

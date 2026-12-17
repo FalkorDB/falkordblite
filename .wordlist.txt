@@ -1,5 +1,6 @@
 AGPLv3
 AGPLv
+AOF
 API
 APIs
 Async
@@ -35,6 +36,7 @@ RHEL
 RSALv2
 RSALv
 Redhat
+RediSearch
 Redis
 RedisLite
 Redislite
@@ -45,6 +47,7 @@ TRE
 Taskset
 UUID
 Ubuntu
+Valkey
 XCode
 aiohttp
 alice

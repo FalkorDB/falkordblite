@@ -38,11 +38,11 @@ jobs:
     - name: Load versions
       run: cat versions.cfg >> "$GITHUB_ENV"
     
-    - name: Cache Redis submodule
+    - name: Cache Valkey source
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
-        path: redis.submodule
-        key: redis-${{ env.REDIS_VERSION }}-linux-x64
+        path: valkey.submodule
+        key: valkey-${{ env.VALKEY_VERSION }}-linux-x64
     
     - name: Cache FalkorDB module
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -117,11 +117,11 @@ jobs:
     - name: Load versions
       run: cat versions.cfg >> "$GITHUB_ENV"
     
-    - name: Cache Redis submodule
+    - name: Cache Valkey source
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
-        path: redis.submodule
-        key: redis-${{ env.REDIS_VERSION }}-macos
+        path: valkey.submodule
+        key: valkey-${{ env.VALKEY_VERSION }}-macos
     
     - name: Cache FalkorDB module
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -134,8 +134,7 @@ jobs:
     - name: Install build dependencies
       run: |
         brew install gcc make libomp
-        # Use the Command Line Tools toolchain so ld matches the CLT SDK that
-        # Redis' tests/modules Makefile links against (Xcode's ld is older).
+        # Match the linker to the Command Line Tools SDK used for the build.
         sudo xcode-select -s /Library/Developer/CommandLineTools
         ld -v
     
@@ -316,11 +315,11 @@ jobs:
     - name: Load versions
       run: cat versions.cfg >> "$GITHUB_ENV"
     
-    - name: Cache Redis submodule
+    - name: Cache Valkey source
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
-        path: redis.submodule
-        key: redis-${{ env.REDIS_VERSION }}-macos-target12
+        path: valkey.submodule
+        key: valkey-${{ env.VALKEY_VERSION }}-macos-target12
     
     - name: Cache FalkorDB module
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -333,8 +332,7 @@ jobs:
     - name: Install build dependencies
       run: |
         brew install gcc make libomp
-        # Use the Command Line Tools toolchain so ld matches the CLT SDK that
-        # Redis' tests/modules Makefile links against (Xcode's ld is older).
+        # Match the linker to the Command Line Tools SDK used for the build.
         sudo xcode-select -s /Library/Developer/CommandLineTools
         ld -v
         python -m pip install --upgrade pip
@@ -529,8 +527,7 @@ jobs:
     - name: Install system dependencies
       run: |
         brew install gcc make libomp
-        # Use the Command Line Tools toolchain so ld matches the CLT SDK that
-        # Redis' tests/modules Makefile links against (Xcode's ld is older).
+        # Match the linker to the Command Line Tools SDK used for the build.
         sudo xcode-select -s /Library/Developer/CommandLineTools
         ld -v
     

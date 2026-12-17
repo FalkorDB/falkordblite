@@ -2,13 +2,11 @@
 
 ## Issue Summary
 
-When installing FalkorDBLite with `pip install -e .` (editable/development install), the redis-server and falkordb.so binaries are not automatically copied to the `redislite/bin/` directory, causing the installation verification to fail with:
+When installing FalkorDBLite with `pip install -e .` (editable/development install) without building first, `valkey-server` and `falkordb.so` may be missing from `redislite/bin/`. The installation verification can fail with:
 
 ```
-RedisLiteServerStartError: The redis-server process failed to start
+RedisLiteServerStartError: The valkey-server process failed to start
 ```
-
-The root cause is that the FalkorDB module (`falkordb.so`) lacks execute permissions.
 
 ## Solution
 
@@ -17,7 +15,7 @@ The root cause is that the FalkorDB module (`falkordb.so`) lacks execute permiss
 The correct installation workflow is:
 
 ```bash
-# Build first (compiles Redis and copies binaries)
+# Build first (compiles Valkey and copies binaries)
 python setup.py build
 
 # Then install in editable mode
@@ -31,11 +29,11 @@ If for some reason the automatic copy fails, you can manually set up the binarie
 mkdir -p redislite/bin
 
 # Copy the binaries from the build directory
-cp build/scripts-3.13/redis-server redislite/bin/
+cp build/scripts-3.13/valkey-{server,cli} redislite/bin/
 cp falkordb.so redislite/bin/
 
 # Set executable permissions (critical!)
-chmod +x redislite/bin/redis-server
+chmod +x redislite/bin/valkey-{server,cli}
 chmod +x redislite/bin/falkordb.so
 ```
 
@@ -71,7 +69,7 @@ pip install .
 ```
 
 This triggers the full build process that:
-1. Compiles Redis from source
+1. Compiles Valkey from source
 2. Copies binaries to the correct location
 3. Sets proper permissions
 4. Updates package metadata
@@ -80,8 +78,8 @@ This triggers the full build process that:
 
 The `pip install -e .` command creates a development install that links to your source directory without running the full `setup.py` build and install commands. This means:
 
-- The `BuildRedis` class doesn't copy files to `build/scripts-*`
-- The `InstallRedis` class doesn't copy files to `redislite/bin/`
+- The `BuildValkey` class doesn't copy files to `build/scripts-*`
+- The `InstallValkey` class doesn't copy files to `redislite/bin/`
 - File permissions aren't automatically set
 
 ## For Developers
@@ -107,12 +105,16 @@ pip install -r requirements.txt
 chmod +x redislite/bin/falkordb.so
 ```
 
-### Error: "redis-server process failed to start"
+### Error: "valkey-server process failed to start"
 **Check:**
-1. Does `redislite/bin/redis-server` exist?
+1. Does `redislite/bin/valkey-server` exist?
 2. Does `redislite/bin/falkordb.so` exist?
 3. Do both have execute permissions?
-4. Test manually: `./redislite/bin/redis-server --version`
+4. Test manually: `./redislite/bin/valkey-server --version`
+
+### Error: "Valkey cannot load the database snapshot"
+
+Back up the data and follow the [upgrade instructions](README.md#upgrading-from-a-redis-backed-release). Do not remove the original Redis snapshot to get the server to start.
 
 ## System Requirements
 

@@ -24,7 +24,7 @@ Install it with the python pip packaging tool, like this::
 
 Writing documentation for redislite just requires a working python with the tox python package installed.
 
-Running and testing code requires a working python development environment and c compiler sufficient to compile redis.
+Running and testing code requires a working Python development environment and a C compiler sufficient to compile Valkey.
 
 
 Redislite Development Site

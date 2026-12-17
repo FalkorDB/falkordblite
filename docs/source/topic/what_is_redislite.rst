@@ -1,9 +1,8 @@
 What is redislite
 =================
 
-The :mod:`redislite` module contains a complete redis server along with enhanced redis bindings
-that automatically set up and run the embedded redis server when accessed and
-shutdown and cleanup the redis server when python exits.
+The :mod:`redislite` module embeds a Valkey server alongside enhanced Redis
+bindings. It starts the server when accessed and cleans it up when Python exits.
 
 
 Enhanced Redis Bindings
@@ -17,9 +16,7 @@ contains functions to patch the redis module to use these new extended classes.
 Secure By Default
 -----------------
 
-Redislite defaults to a redis server configuration that is more secure than
-the default configuration for the redis server.  This is due to the following
-differences:
+Redislite restricts access to the embedded Valkey server by default:
 
 * Redislite defaults to using unix domain sockets for the redis connection.  So
   the server is not accessible over the computer network by default.

@@ -12,11 +12,11 @@ FalkorDBLite is a self-contained Python interface to the FalkorDB graph database
 
 It provides enhanced versions of the Redis-Py Python bindings with FalkorDB graph database functionality.  Key features include:
 
-* **Easy to use** - It provides a built-in Redis server with FalkorDB module that is automatically installed, configured and managed when the bindings are used.
+* **Easy to use** - It provides a built-in Valkey server with the FalkorDB module that is automatically installed, configured and managed when the bindings are used.
 * **Graph Database** - Full support for FalkorDB graph operations using Cypher queries through a simple Python API.
 * **Flexible** - Create a single server shared by multiple programs or multiple independent servers with graph capabilities.
 * **Compatible** - Provides both Redis key-value operations and FalkorDB graph operations in a unified interface.
-* **Secure** - Uses a secure default Redis configuration that is only accessible by the creating user on the computer system it is run on.
+* **Secure** - Uses a default Valkey configuration that is only accessible by the creating user on the computer system it is run on.
 
 ## Installation
 
@@ -90,7 +90,13 @@ FalkorDBLite provides multiple interfaces:
 2. **Redis API** - Traditional Redis key-value operations (via redislite compatibility)
 3. **Async API** - Asynchronous versions of both FalkorDB and Redis interfaces for async/await usage
 
-The package includes both Redis and the FalkorDB module, automatically configured and managed.
+The package includes both Valkey and the FalkorDB module, automatically configured and managed. The `redislite` imports, Redis-compatible Python clients and async API are unchanged.
+
+### Upgrading from a Redis-backed release
+
+Valkey does not open snapshots or RDB-based AOF files from Redis 7.4 and later by default, including the Redis 8 releases previously bundled with FalkorDBLite. Back up your data and keep the previous release available before upgrading. Existing files are not converted automatically.
+
+For a one-time migration, prepare a copy of the snapshot with the previous Redis-backed release, following [FalkorDB's Redis-to-Valkey migration guide](https://github.com/FalkorDB/FalkorDB/blob/v6.4.0/docs/valkey-migration.md) for telemetry streams, unsupported key types and AOF. Open the prepared copy with `FalkorDB(dbfilename=path, serverconfig={"rdb-version-check": "relaxed"})`. Verify your graphs and keys, save with `db.client.save()`, and close the database. For AOF, follow the guide's rewrite step as well. Reopen without the relaxed setting after the migrated data has been saved in Valkey's format. Keep the original backup; Redis cannot read the new Valkey snapshots.
     
 ## Examples
 
@@ -105,7 +111,7 @@ Here we create a graph database, add some nodes and relationships, and query the
 ```python
 from redislite.falkordb_client import FalkorDB
 
-# Create a FalkorDB instance with embedded Redis + FalkorDB
+# Create a FalkorDB instance with embedded Valkey + FalkorDB
 db = FalkorDB('/tmp/falkordb.db')
 
 # Select a graph
@@ -493,16 +499,15 @@ FalkorDBLite combines the power of Redis and FalkorDB graph database in an embed
 ## Licensing
 
 The FalkorDBLite Python wrapper is licensed under the [BSD 3-Clause License](https://github.com/FalkorDB/falkordblite/blob/master/LICENSE.txt).
-It runs Redis as a separate process and communicates with it over a socket.
+It runs Valkey as a separate process and communicates with it over a socket.
 The bundled binaries retain their own licenses:
 
 | Component | License |
 | --- | --- |
-| Redis (`redis-server`, `redis-cli`) | Your choice of RSALv2, SSPLv1, or AGPLv3. See the [Redis license text](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/Redis-LICENSE.txt). |
-| Redis BSD-licensed portions | BSD-3-Clause. See [Redis contributions](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/Redis-REDISCONTRIBUTIONS.txt). |
-| Hiredis (bundled in `redis-cli`) | BSD-3-Clause. See the [hiredis license](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/hiredis-COPYING). |
-| Redis-linked libraries | Lua (MIT), linenoise (BSD-2-Clause), xxHash and TRE (BSD-2-Clause), fpconv (BSL-1.0), and hdr_histogram (CC0-1.0 or BSD-2-Clause); see the corresponding `LICENSES/Redis-*` files. |
+| Valkey (`valkey-server`, `valkey-cli`) | [BSD-3-Clause](LICENSES/Valkey-COPYING). |
+| Valkey-linked libraries | `libvalkey` (BSD-3-Clause), Lua and `fast_float` (MIT option), linenoise, `LZ4`, xxHash and `LZF` (BSD-2-Clause), fpconv (BSL-1.0), and hdr_histogram (CC0-1.0 or BSD-2-Clause); see `LICENSES/Valkey-*` and `NOTICE`. |
 | FalkorDB module (`falkordb.so`) | Your choice of [SSPLv1](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/FalkorDB-LICENSE-SSPL) or [AGPLv3](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/FalkorDB-LICENSE-AGPL). See the [upstream license notice](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/FalkorDB-LICENSE). |
+| Hiredis (in the FalkorDB module via RediSearch) | [BSD-3-Clause](LICENSES/hiredis-COPYING). |
 | OpenSSL 3 (`libssl`, `libcrypto`), where bundled | [Apache License 2.0](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/OpenSSL-LICENSE.txt). |
 | GCC OpenMP runtime (`libgomp`), where bundled | [GPLv3 or later](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/GCC-COPYING3) with the [GCC Runtime Library Exception 3.1](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/GCC-COPYING.RUNTIME). |
 | LLVM OpenMP runtime (`libomp`, statically linked into the macOS FalkorDB module) | [Apache-2.0 with LLVM exception](https://github.com/FalkorDB/falkordblite/blob/master/LICENSES/LLVM-LICENSE.txt). |
@@ -554,13 +559,13 @@ Then start the bash shell and install the python-dev package as follows:
 
 ### Building and Installing
 
-When updating the Redis or FalkorDB pins in `versions.cfg`, review the license
+When updating the Valkey or FalkorDB pins in `versions.cfg`, review the license
 expression in `setup.cfg`, the upstream texts in `LICENSES/`, and the licensing
 table above in the same change. The build regenerates `NOTICE` from the selected
-versions; commit the refreshed notice for the default pins. `REDIS_VERSION`
-accepts Redis release or prerelease tags; the build records the selected tag
+versions; commit the refreshed notice for the default pins. `VALKEY_VERSION`
+accepts Valkey release or prerelease tags; the build records the selected tag
 alongside the source so it can validate cached sources without assuming the
-tag matches Redis' internal version string.
+tag matches Valkey's internal version string.
 
 To build from source:
 
@@ -584,17 +589,17 @@ $ pip install setuptools wheel
 # Install runtime dependencies
 $ pip install -r requirements.txt
 
-# Build the project (this compiles Redis and copies binaries automatically)
+# Build the project (this compiles Valkey and copies binaries automatically)
 $ python setup.py build
 
 # Install in editable mode for development
 $ pip install -e .
 ```
 
-**Note:** Editable installs (`pip install -e .`) require running `python setup.py build` first to compile Redis and download the FalkorDB module binaries. Running `pip install -e .` without the build step will fail because the required binaries won't be present.
+**Note:** Editable installs (`pip install -e .`) require running `python setup.py build` first to compile Valkey and download the FalkorDB module binaries. Running `pip install -e .` without the build step will fail because the required binaries won't be present.
 
 The `python setup.py build` command will:
-- Compile Redis from source
+- Compile Valkey from source
 - Download the FalkorDB module
 - Automatically copy binaries to `redislite/bin/` with proper permissions
 

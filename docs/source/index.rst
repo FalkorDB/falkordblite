@@ -3,11 +3,11 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Redislite - Redis Easy to Use
-*****************************
-Redislite provides a self-configuring Redis Key-Value store in a Python module.
+Redislite - Embedded Valkey
+**************************
+Redislite provides a self-configuring, Redis-compatible Valkey store in a Python module.
 
-This makes it possible to use Redis without the need to install and configure a redis server.
+This makes it possible to use the Redis API without installing or configuring a separate server.
 
 Table of Contents
 =================

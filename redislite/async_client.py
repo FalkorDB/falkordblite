@@ -5,7 +5,7 @@
 Async redislite client
 
 This module provides async versions of the Redis client that work with
-the embedded Redis server. It uses redis.asyncio for async operations
+the embedded Valkey server. It uses redis.asyncio for async operations
 while managing the embedded server lifecycle.
 """
 import asyncio
@@ -23,7 +23,7 @@ class AsyncRedis(RedisMixin):
     """
     Async version of the Redis client for use with redislite.
     
-    This class manages the embedded Redis server but provides async
+    This class manages the embedded Valkey server but provides async
     operations for Redis commands.
     
     Example:

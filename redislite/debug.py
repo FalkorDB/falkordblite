@@ -18,16 +18,16 @@ This will output information like the following::
         Version: 1.0.171
         Module Path: /tmp/redislite/lib/python3.4/site-packages/redislite
 
-        Installed Redis Server:
-            Redis Executable: /tmp/redislite/lib/python3.4/site-packages/redislite/bin/redis-server
+        Installed Valkey Server:
+            Valkey Executable: /tmp/redislite/lib/python3.12/site-packages/redislite/bin/valkey-server
             build = 3a2b5dab9c14cd5e
             sha = 4657e47d:1
             bits = 64
-            v = 2.8.17
+            v = 9.2.2
             malloc = libc
 
-        Found redis-server: /tmp/redislite/lib/python3.4/site-packages/redislite/bin/redis-server
-            v = 2.8.17
+        Found valkey-server: /tmp/redislite/lib/python3.12/site-packages/redislite/bin/valkey-server
+            v = 9.2.2
             sha = 4657e47d:1
             malloc = libc
             bits = 64
@@ -45,8 +45,9 @@ When run from the command line this will print a dump of information about
 the module and it's build information.
 """
 from __future__ import print_function
-from distutils.spawn import find_executable
 import os
+import shutil
+import subprocess
 from .__init__ import __version__, __git_version__, __source_url__, \
     __git_hash__, __git_origin__, __git_branch__, __redis_server_info__, \
     __redis_executable__
@@ -58,21 +59,23 @@ def debug_info_list():
     :return:
     """
     info = []
-    redis_server = find_executable('redis-server')
-    if __redis_executable__:  # pragma: no cover
-        redis_server = __redis_executable__
+    valkey_server = __redis_executable__ or shutil.which('valkey-server')
     info.append("Redislite debug information:")
     info.append('\tVersion: %s' % __version__)
     info.append('\tModule Path: %s' % os.path.dirname(__file__))
-    info.append('\n\tInstalled Redis Server:')
-    info.append('\t\tRedis Executable: %s' % redis_server)
+    info.append('\n\tInstalled Valkey Server:')
+    info.append('\t\tValkey Executable: %s' % valkey_server)
     for key, value in __redis_server_info__.items():  # pragma: no cover
         info.append('\t\t%s = %s' % (key, value))
-    info.append('\n\tFound redis-server: %s' % redis_server)
-    for item in os.popen('%s --version' % redis_server).read().strip().split():
-        if '=' in item:
-            key, value = item.split('=')
-            info.append('\t\t%s = %s' % (key, value))
+    if valkey_server:
+        info.append('\n\tFound valkey-server: %s' % valkey_server)
+        version_output = subprocess.check_output([valkey_server, '--version'], text=True)
+        for item in version_output.split():
+            if '=' in item:
+                key, value = item.split('=', 1)
+                info.append('\t\t%s = %s' % (key, value))
+    else:
+        info.append('\n\tvalkey-server not found')
     info.append('')
     info.append('\tSource Code Information')
     if __git_version__:  # pragma: no cover
@@ -94,7 +97,7 @@ def debug_info():
 
 def print_debug_info():
     """
-    Display information about the redislite build, and redis-server on stdout.
+    Display information about the redislite build and Valkey server on stdout.
     :return:
     """
     print(debug_info())

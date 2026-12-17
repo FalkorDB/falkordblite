@@ -16,7 +16,10 @@ import stat
 import tempfile
 import time
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from redis.exceptions import ConnectionError
+from redislite.client import RedisLiteServerStartError
 
 
 logger = logging.getLogger(__name__)
@@ -35,14 +38,14 @@ class TestRedisliteClient(unittest.TestCase):
 
     def _redis_server_processes(self):
         """
-        Return count of process objects for all redis-server processes started
+        Return count of process objects for all valkey-server processes started
         by the current user.
         :return:
         """
         processes = []
         for proc in psutil.process_iter():
             try:
-                if proc.name() == 'redis-server':
+                if proc.name() == 'valkey-server':
                     if proc.username() == getpass.getuser():
                         processes.append(proc)
             except psutil.NoSuchProcess:
@@ -72,6 +75,8 @@ class TestRedisliteClient(unittest.TestCase):
 
     def test_redislite_Redis(self):
         r = redislite.Redis()
+        self.addCleanup(r._cleanup)
+        self.assertIn('valkey_version', r.info('server'))
         self._log_redis_pid(r)
         r.set(b'key', b'value')
         time.sleep(1)
@@ -107,6 +112,11 @@ class TestRedisliteClient(unittest.TestCase):
         r.save()
         r._cleanup()
         self.assertTrue(os.path.exists(filename))
+        reopened = redislite.Redis(filename)
+        try:
+            self.assertEqual(reopened.get('key'), b'value')
+        finally:
+            reopened._cleanup()
         shutil.rmtree(temp_dir)
 
     def test_redislite_Redis_with_db_file_keyword(self):
@@ -122,6 +132,16 @@ class TestRedisliteClient(unittest.TestCase):
         r._cleanup()
         self.assertTrue(os.path.exists(filename))
         shutil.rmtree(temp_dir)
+
+    def test_redis_8_snapshot_is_not_implicitly_converted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / 'redis.db'
+            redis_8_header = b'REDIS0015'
+            snapshot.write_bytes(redis_8_header)
+            with patch.object(redislite.Redis, 'start_timeout', 1):
+                with self.assertRaisesRegex(RedisLiteServerStartError, 'Redis-backed release'):
+                    redislite.Redis(dbfilename=str(snapshot))
+            self.assertEqual(snapshot.read_bytes(), redis_8_header)
 
     def test_redislite_Redis_multiple_connections(self):
         # Generate a new redis server
@@ -235,12 +255,12 @@ class TestRedisliteClient(unittest.TestCase):
         pid = r.pid
         redis_dir = r.redis_dir
 
-        self.logger.debug('Making sure the redis-server is running')
+        self.logger.debug('Making sure the server is running')
         p = psutil.Process(pid)
         self.assertTrue(p.is_running())
 
         self.logger.debug(
-            'Shuting down the first instance, redis-server should remain '
+            'Shutting down the first client, the server should remain '
             'running due to the other connection.'
         )
         r._cleanup()
@@ -262,7 +282,7 @@ class TestRedisliteClient(unittest.TestCase):
         )
 
         self.logger.debug(
-            'Shutting down  the second instance, the redis-server should '
+            'Shutting down the second client, the server should '
             'be gone after the connection terminates'
         )
         self.logger.debug(

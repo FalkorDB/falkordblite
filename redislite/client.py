@@ -5,8 +5,8 @@
 Redislite client
 
 This module contains extended versions of the redis module :class:`Redis()` and
-:class:`StrictRedis()` classes.  These classes will set up and run redis on
-access and will shutdown and clean up the redis-server when deleted.  Otherwise
+:class:`StrictRedis()` classes.  These classes will start an embedded Valkey
+server on access and shut it down when deleted.  Otherwise
 they are functionally identical to the :class:`redis.Redis()` and
 :class:`redis.StrictRedis()` classes.
 """
@@ -59,7 +59,7 @@ class RedisLiteException(Exception):
 
 class RedisLiteServerStartError(Exception):
     """
-    Redislite redis-server start error
+    Embedded Valkey server start error
     """
     pass
 
@@ -68,7 +68,7 @@ class RedisLiteServerStartError(Exception):
 class RedisMixin(object):
     """
     Extended version of the redis.Redis class with code to start/stop the
-    embedded redis server based on the passed arguments.
+    embedded Valkey server based on the passed arguments.
     """
     redis_dir = None
     pidfile = None
@@ -108,7 +108,7 @@ class RedisMixin(object):
 
     def _cleanup_server(self, sys_modules=None):
         """
-        Stop the redis-server for this instance if it's running
+        Stop the embedded server for this instance if it's running
         :return:
         """
         if sys_modules:     # pragma: no cover
@@ -237,7 +237,7 @@ class RedisMixin(object):
 
     def _start_redis(self):
         """
-        Start the redis server
+        Start the Valkey server
         :return:
         """
 
@@ -260,10 +260,7 @@ class RedisMixin(object):
         with open(self.redis_configuration_filename, 'w') as file_handle:
             file_handle.write(self.redis_configuration)
 
-        redis_executable = __redis_executable__
-        if not redis_executable:  # pragma: no cover
-            redis_executable = 'redis-server'
-        command = [redis_executable, self.redis_configuration_filename]
+        command = [__redis_executable__ or 'valkey-server', self.redis_configuration_filename]
         
         # Load FalkorDB module if available
         if __falkordb_module__ and os.path.exists(__falkordb_module__):
@@ -273,11 +270,11 @@ class RedisMixin(object):
         logger.debug('Running: %s', ' '.join(command))
         rc = subprocess.call(command)
         if rc:  # pragma: no cover
-            logger.debug('The binary redis-server failed to start')
-            logger.debug('Redis Server log:\n%s', self.redis_log)
-            raise RedisLiteException('The binary redis-server failed to start')
+            self._raise_if_incompatible_snapshot()
+            logger.debug('Valkey server log:\n%s', self.redis_log)
+            raise RedisLiteException('The binary valkey-server failed to start')
 
-        # Wait for Redis to start
+        # Wait for the server to create its socket.
         timeout = True
         for i in range(0, self.start_timeout * 10):
             if os.path.exists(self.socket_file):
@@ -285,19 +282,30 @@ class RedisMixin(object):
                 break
             time.sleep(.1)
         if timeout:  # pragma: no cover
-            logger.debug('Redis Server log:\n%s', self.redis_log)
+            self._raise_if_incompatible_snapshot()
+            logger.debug('Valkey server log:\n%s', self.redis_log)
             raise RedisLiteServerStartError(
-                'The redis-server process failed to start'
+                'The valkey-server process failed to start'
             )
 
         if not os.path.exists(self.socket_file):  # pragma: no cover
-            logger.debug('Redis Server log:\n%s', self.redis_log)
+            logger.debug('Valkey server log:\n%s', self.redis_log)
             raise RedisLiteException(
                 'Redis socket file %s is not present' % self.socket_file
             )
 
         self._save_setting_registry()
         self.running = True
+
+    def _raise_if_incompatible_snapshot(self):
+        if self.redis_configuration_filename is None:
+            return
+        log = self.redis_log
+        if "Can't handle RDB format version" in log or "Can't handle foreign type or opcode" in log:
+            raise RedisLiteServerStartError(
+                'Valkey cannot load the database snapshot. Back up the data. If it was '
+                'written by Redis, see the README instructions for upgrading from a Redis-backed release.'
+            )
 
     def _wait_for_server_start(self):
         """
@@ -315,10 +323,14 @@ class RedisMixin(object):
                 break
             except redis.BusyLoadingError:
                 pass
+            except redis.ConnectionError:
+                # The socket can appear before Valkey verifies the snapshot.
+                self._raise_if_incompatible_snapshot()
+                raise
             time.sleep(.1)
         if timeout:  # pragma: no cover
             raise RedisLiteServerStartError(
-                'The redis-server process failed to start; unreachable after '
+                'The valkey-server process failed to start; unreachable after '
                 '{0} seconds'.format(self.start_timeout)
             )
 
@@ -386,7 +398,7 @@ class RedisMixin(object):
                 process = psutil.Process(pid_number)
                 if not process.is_running():  # pragma: no cover
                     logger.warning(
-                        'Loaded registry for non-existent redis-server'
+                        'Loaded registry for non-existent server'
                     )
                     return
         else:  # pragma: no cover
@@ -559,12 +571,12 @@ class RedisMixin(object):
     @property
     def pid(self):
         """
-        Get the current redis-server process id.
+        Get the current Valkey server process id.
 
         Returns:
             pid(int):
-                The process id of the redis-server process associated with this
-                redislite instance or None.  If the redis-server is not
+                The process id of the Valkey server process associated with this
+                redislite instance or None.  If the Valkey server is not
                 running.
         """
         if self.pidfile and os.path.exists(self.pidfile):
@@ -590,7 +602,7 @@ class BaseRedis(redis.Redis):
 class Redis(RedisMixin, BaseRedis):
     """
     This class provides an enhanced version of the :class:`redis.Redis()` class
-    that uses an embedded redis-server by default.
+    that uses an embedded Valkey server by default.
 
 
     Parameters
@@ -600,23 +612,23 @@ class Redis(RedisMixin, BaseRedis):
 
         The name of the Redis db file to be used.
 
-        This argument is only used if the embedded redis-server is used.
+        This argument is only used if the embedded Valkey server is used.
 
         The value of this argument is provided as the "dbfilename" setting in
-        the embedded redis server configuration.  This will result in the
-        embedded redis server dumping it's database to this file on exit/close.
+        the embedded Valkey server configuration.  This will result in the
+        embedded Valkey server dumping it's database to this file on exit/close.
 
-        This will also result in the embedded redis server using an
+        This will also result in the embedded Valkey server using an
         existing redis rdb database if the file exists on start.
 
         If this file exists and is in use by another redislite instance,
         this class will get a reference to the existing running redis
-        instance so both instances share the same redis-server process
+        instance so both instances share the same Valkey server process
         and don't corrupt the db file.
 
     serverconfig : dict, optional
 
-        A dictionary of additional redis-server configuration settings.
+        A dictionary of additional Valkey server configuration settings.
         The key is the name of the setting in the configuration file, the
         values may be list, str, or None.
 
@@ -633,14 +645,14 @@ class Redis(RedisMixin, BaseRedis):
 
         The hostname or ip address of the redis server to connect to.
 
-        If this argument is specified the embedded redis server will not be
+        If this argument is specified the embedded Valkey server will not be
         used.
 
     port : int, optional
 
         The port number of the redis server to connect to.
 
-        If this argument is specified, the embedded redis server will not be
+        If this argument is specified, the embedded Valkey server will not be
         used.
 
     **kwargs : optional
@@ -656,7 +668,7 @@ class Redis(RedisMixin, BaseRedis):
     ------
 
     RedisLiteServerStartError
-        The embedded Redis server failed to start
+        The embedded Valkey server failed to start
 
     Example
     -------
@@ -667,7 +679,7 @@ class Redis(RedisMixin, BaseRedis):
     -----
 
     If the dbfilename argument is not provided each instance will get a
-    different redis-server instance.
+    different Valkey server instance.
 
 
     Attributes
@@ -678,17 +690,17 @@ class Redis(RedisMixin, BaseRedis):
         configuration setting.  This attribute is read only.
 
     logfile : str
-        The name of the redis-server logfile
+        The name of the Valkey server logfile
 
     pid :int
-        Pid of the running embedded redis server, this attribute is read
+        Pid of the running embedded Valkey server, this attribute is read
         only.
 
     redis_log : str
-        The contents of the redis-server log file
+        The contents of the Valkey server log file
 
     start_timeout : float
-        Number of seconds to wait for the redis-server process to start
+        Number of seconds to wait for the Valkey server process to start
         before generating a RedisLiteServerStartError exception.
     """
     pass
@@ -702,7 +714,7 @@ class BaseStrictRedis(redis.StrictRedis):
 class StrictRedis(RedisMixin, BaseStrictRedis):
     """
     This class provides an enhanced version of the :class:`redis.StrictRedis()`
-    class that uses an embedded redis-server by default.
+    class that uses an embedded Valkey server by default.
 
 
     Example:
@@ -711,35 +723,35 @@ class StrictRedis(RedisMixin, BaseStrictRedis):
 
     Notes:
         If the dbfilename argument is not provided each instance will get a
-        different redis-server instance.
+        different Valkey server instance.
 
 
     Args:
         dbfilename(str):
             The name of the Redis db file to be used.  This argument is only
-            used if the embedded redis-server is used.  The value of this
+            used if the embedded Valkey server is used.  The value of this
             argument is provided as the "dbfilename" setting in the embedded
-            redis server configuration.  This will result in the embedded redis
-            server dumping it's database to this file on
-            exit/close.  This will also result in the embedded redis server
+            Valkey server configuration.  This will result in the embedded
+            server dumping its database to this file on
+            exit/close.  This will also result in the embedded Valkey server
             using an existing redis database if the file exists on start.
             If this file exists and is in use by another redislite instance,
             this class will get a reference to the existing running redis
-            instance so both instances share the same redis-server process
+            instance so both instances share the same Valkey server process
             and don't corrupt the db file.
 
     Kwargs:
         host(str):
             The hostname or ip address of the redis server to connect to.  If
-            this argument is not None, the embedded redis server will not be
+            this argument is not None, the embedded Valkey server will not be
             used.  Defaults to None.
 
         port(int): The
             port number of the redis server to connect to.  If this argument is
-            not None, the embedded redis server will not be used.  Defaults to
+            not None, the embedded Valkey server will not be used.  Defaults to
             None.
 
-        serverconfig(dict): A dictionary of additional redis-server
+        serverconfig(dict): A dictionary of additional Valkey server
             configuration settings.  All keys and values must be str.
             Supported keys are:
                 activerehashing,
@@ -795,11 +807,11 @@ class StrictRedis(RedisMixin, BaseStrictRedis):
             configuration setting.  This attribute is read only.
 
         pid(int):
-            Pid of the running embedded redis server, this attribute is read
+            Pid of the running embedded Valkey server, this attribute is read
             only.
 
         start_timeout(float):
-            Number of seconds to wait for the redis-server process to start
+            Number of seconds to wait for the Valkey server process to start
             before generating a RedisLiteServerStartError exception.
     """
     pass

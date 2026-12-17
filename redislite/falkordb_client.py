@@ -92,7 +92,7 @@ class Graph(_EmbeddedGraphMixin, BaseGraph):
 
 
 class _EmbeddedFalkorDBMixin:
-    """Mixin that wires falkordb-py into the embedded Redis server."""
+    """Mixin that wires falkordb-py into the embedded Valkey server."""
 
     def __init__(self, dbfilename=None, serverconfig=None, **kwargs):
         """Create a new FalkorDB instance using redislite."""
@@ -129,7 +129,7 @@ class FalkorDB(_EmbeddedFalkorDBMixin, BaseFalkorDB):
     Usage example::
         from redislite.falkordb_client import FalkorDB
 
-        # Create a FalkorDB instance (uses embedded Redis with FalkorDB)
+        # Create a FalkorDB instance
         db = FalkorDB('/tmp/falkordb.db')
 
         # Select a graph
