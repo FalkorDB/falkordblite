@@ -2,19 +2,19 @@
 # Copyrights licensed under the New BSD License
 # See the accompanying LICENSE.txt file for terms.
 """
-This module provides access to a redis server using a redis server embedded
-in the module.  It provides enhanced redis bindings that are able to configure
-run, and cleanup a redis server when they are accessed.
+This module provides access to a Valkey server embedded in the module.
+It provides Redis-compatible bindings that configure, run, and clean up
+the embedded server.
 
 Attributes:
     __version__(str):
         The version of the redislite module.
 
     __redis_executable__(str):
-        The full path to the embedded redis-server executable.
+        The full path to the embedded valkey-server executable.
 
     __redis_server_version__(str):
-        The version of the embedded redis-server built intot he module.
+        The version of the embedded Valkey server.
 
     __git_source_url__(str):
         The github web url for the source code used to generate this module.
@@ -37,7 +37,7 @@ Attributes:
         The git hash value for the code used to build this module.
 
 Example:
-  To access redis using a newly installed and configured redis server, then
+  To access a newly installed and configured Valkey server, then
   set and retrieve some data:
 
       >>> import redislite
@@ -94,11 +94,11 @@ if os.path.exists(_metadata_file):  # pragma: no cover
 
 # Auto-copy binaries from build directory for editable installs
 def _ensure_binaries():
-    """Ensure redis-server and falkordb.so are in redislite/bin/ for editable installs"""
+    """Ensure valkey-server and falkordb.so are in redislite/bin/ for editable installs"""
     bin_dir = os.path.join(os.path.dirname(__file__), 'bin')
     
     # Check if binaries already exist
-    if os.path.exists(os.path.join(bin_dir, 'redis-server')) and \
+    if os.path.exists(os.path.join(bin_dir, 'valkey-server')) and \
        os.path.exists(os.path.join(bin_dir, 'falkordb.so')):
         return  # All good
     
@@ -114,17 +114,17 @@ def _ensure_binaries():
         if not os.path.exists(build_dir):
             continue
         
-        redis_server = os.path.join(build_dir, 'redis-server')
+        valkey_server = os.path.join(build_dir, 'valkey-server')
         falkordb_so = os.path.join(build_dir, 'falkordb.so')
         
-        if os.path.exists(redis_server) and os.path.exists(falkordb_so):
+        if os.path.exists(valkey_server) and os.path.exists(falkordb_so):
             # Create bin directory
             if not os.path.exists(bin_dir):
                 os.makedirs(bin_dir, 0o755)
             
             # Copy binaries
             import shutil
-            for binary in ['redis-server', 'redis-cli', 'falkordb.so']:
+            for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
                 src = os.path.join(build_dir, binary)
                 dst = os.path.join(bin_dir, binary)
                 if os.path.exists(src) and not os.path.exists(dst):
@@ -137,10 +137,10 @@ try:
 except Exception:  # pragma: no cover
     pass  # Don't fail import if binary copy fails
 
-if os.path.exists(os.path.join(os.path.dirname(__file__), "bin/redis-server")):
+if os.path.exists(os.path.join(os.path.dirname(__file__), "bin/valkey-server")):
     __redis_executable__ = os.path.join(
         os.path.dirname(__file__),
-        'bin/redis-server'
+        'bin/valkey-server'
     )  # pragma: no cover
 
 # Check for FalkorDB module in multiple locations

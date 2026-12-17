@@ -92,13 +92,9 @@ redislite/bin
 cobertura.xml
 test_unit_redis.db
 
-# Redis submoudle should only be updated in ci/cd
+# Downloaded server source (including legacy build caches)
 /redis.submodule/
-
-# redis build artifacts
-redis.submodule/**/*.o
-redis.submodule/**/.make-*
-redis.submodule/bin/
+/valkey.submodule/
 /test_redislite_patch_redis_with_dbfile_in_cwd.db
 
 # FalkorDB module - downloaded during build

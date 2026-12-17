@@ -24,7 +24,7 @@ def patch_redis_Redis(dbfile=None):
     """
     This class patches the redis module to replace the :class:`redis.Redis()`
     class with the redislite enhanced :class:`redislite.Redis()` class that uses
-    the embedded redis server.
+    the embedded Valkey server.
 
 
     Example:
@@ -42,7 +42,7 @@ def patch_redis_Redis(dbfile=None):
         dbfile(str):
             The name of the Redis db file to be used.  If this argument is
             passed all instances of the :class:`redis.Redis` class will share a
-            single embedded redis server.
+            single embedded Valkey server.
 
     Returns:
         This function does not return any values.
@@ -95,7 +95,7 @@ def patch_redis_StrictRedis(dbfile=None):
     This class patches the redis module to replace the
     :param dbfile:
     :class:`redis.StrictRedis()` class with the redislite enhanced
-    :class:`redislite.StrictRedis()` class that uses the embedded redis server.
+    :class:`redislite.StrictRedis()` class that uses the embedded Valkey server.
 
 
     Example:
@@ -113,7 +113,7 @@ def patch_redis_StrictRedis(dbfile=None):
         dbfile(str):
             The name of the Redis db file to be used.  If this argument is
             passed all instances of the :class:`redis.Redis` class will share
-            a single instance of the embedded redis server.
+            a single instance of the embedded Valkey server.
 
     Returns:
         This function does not return any values.
@@ -181,7 +181,7 @@ def patch_redis(dbfile=None):
         dbfile(str):
             The name of the Redis db file to be used.  If this argument is
             passed all instances of the :class:`redis.Redis()` class will
-            share a single instance of the embedded redis server.
+            share a single instance of the embedded Valkey server.
 
     Returns:
         This function does not return any values.

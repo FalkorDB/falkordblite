@@ -74,7 +74,7 @@ class AsyncGraph(_EmbeddedAsyncGraphMixin, BaseAsyncGraph):
 
 
 class _EmbeddedAsyncFalkorDBMixin:
-    """Mixin that wires falkordb-py asyncio into the embedded Redis server."""
+    """Mixin that wires falkordb-py asyncio into the embedded Valkey server."""
 
     def __init__(self, dbfilename: Optional[str] = None, serverconfig: Optional[dict] = None, **kwargs):
         """Create a new async FalkorDB instance using redislite."""
@@ -115,7 +115,7 @@ class AsyncFalkorDB(_EmbeddedAsyncFalkorDBMixin, BaseAsyncFalkorDB):
     Usage example::
         from redislite.async_falkordb_client import AsyncFalkorDB
 
-        # Create an async FalkorDB instance (uses embedded Redis with FalkorDB)
+        # Create an async FalkorDB instance
         async with AsyncFalkorDB('/tmp/falkordb.db') as db:
             # Select a graph
             g = db.select_graph('social')

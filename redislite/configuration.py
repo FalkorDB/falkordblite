@@ -2,7 +2,7 @@
 # Copyrights licensed under the New BSD License
 # See the accompanying LICENSE.txt file for terms.
 """
-This module contains functions to generate a redis configuration from a
+This module contains functions to generate a Valkey configuration from a
 configuration template.
 """
 import logging
@@ -68,7 +68,7 @@ def settings(**kwargs):
     Parameters
     ----------
     **kwargs
-        Redis server arguments, the keyword is the setting, the value is the
+        Valkey server arguments, the keyword is the setting, the value is the
         value.
         If the value is of type list, the setting will be  set multiple times
         once with each value.
@@ -78,7 +78,7 @@ def settings(**kwargs):
     Returns
     -------
     dict
-        Dictionary containing redis server settings, with the key being the
+        Dictionary containing server settings, with the key being the
         setting name.  The values are the settings.  If the value is a list
         the setting will be repeated with each specified value.
     """
@@ -114,12 +114,12 @@ def config_line(setting, value):
 
 def config(**kwargs):
     """
-    Generate a redis configuration file based on the passed arguments
+    Generate a Valkey configuration file based on the passed arguments
 
     Returns
     -------
     str
-        Redis server configuration
+        Valkey server configuration
     """
     # Get our settings
     config_dict = settings(**kwargs)

@@ -6,28 +6,15 @@
 include README.md
 include versions.cfg
 
-graft redis.submodule
-
-graft redis.submodule/deps
-include redis.submodule/deps/Makefile
-graft redis.submodule/deps/hiredis
-graft redis.submodule/deps/jemalloc
-graft redis.submodule/deps/linenoise
-graft redis.submodule/deps/lua
-include redis.submodule/deps/update-jemalloc.sh
-
-graft redis.submodule/src
-graft redis.submodule/tests
-graft redis.submodule/utils
-
-prune redis.submodule/bin
-prune redis.submodule/deps/xxhash/cachedObjs
-recursive-exclude redis.submodule *.o *.d *.a *.so *.dylib .make-*
-exclude redis.submodule/src/redis-server redis.submodule/src/redis-cli
-exclude redis.submodule/src/redis-benchmark redis.submodule/src/redis-sentinel
-exclude redis.submodule/src/redis-check-aof redis.submodule/src/redis-check-rdb
-exclude redis.submodule/src/release.h
-exclude redis.submodule/deps/lua/src/lua redis.submodule/deps/lua/src/luac
+graft valkey.submodule
+prune valkey.submodule/bin
+prune valkey.submodule/lib
+recursive-exclude valkey.submodule *.o *.d *.a *.so *.dylib .make-*
+exclude valkey.submodule/src/valkey-server valkey.submodule/src/valkey-cli
+exclude valkey.submodule/src/valkey-benchmark valkey.submodule/src/valkey-sentinel
+exclude valkey.submodule/src/valkey-check-aof valkey.submodule/src/valkey-check-rdb
+exclude valkey.submodule/src/release.h
+exclude valkey.submodule/deps/lua/src/lua valkey.submodule/deps/lua/src/luac
 
 include src/dummy.c
 include redislite/package_metadata.json

@@ -5,7 +5,7 @@ Module
 ======
 
 .. automodule:: redislite
-    :synopsis: Redis binding with embedded redis server
+    :synopsis: Redis-compatible bindings with an embedded Valkey server
     :members:
     :inherited-members:
     :show-inheritance:

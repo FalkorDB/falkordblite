@@ -2,10 +2,10 @@
 
 ## Repository Overview
 
-FalkorDBLite is a self-contained Python interface to the FalkorDB graph database. It provides enhanced versions of Redis-Py Python bindings with FalkorDB graph database functionality, embedding both a Redis server and the FalkorDB module for graph operations.
+FalkorDBLite is a self-contained Python interface to the FalkorDB graph database. It provides enhanced versions of Redis-Py Python bindings with FalkorDB graph database functionality, embedding both a Valkey server and the FalkorDB module for graph operations.
 
 **Key Features:**
-- Embedded Redis server with FalkorDB module (automatically installed and managed)
+- Embedded Valkey server with FalkorDB module (automatically installed and managed)
 - Full FalkorDB graph database operations using Cypher queries
 - Compatible Redis key-value operations
 - **Async API support** for non-blocking operations (AsyncFalkorDB, AsyncRedis)
@@ -28,7 +28,7 @@ falkordblite/
 │   ├── async_client.py  # Async Redis client wrapper
 │   ├── falkordb_client.py # Synchronous FalkorDB graph database client
 │   ├── async_falkordb_client.py # Async FalkorDB client
-│   ├── configuration.py # Redis server configuration
+│   ├── configuration.py # Valkey server configuration
 │   ├── debug.py         # Debug utilities
 │   └── patch.py         # Monkey patching utilities
 ├── tests/               # Test suite
@@ -73,7 +73,7 @@ pip install setuptools wheel
 # Install runtime dependencies
 pip install -r requirements.txt
 
-# Build the project (compiles Redis, downloads FalkorDB module)
+# Build the project (compiles Valkey, downloads FalkorDB module)
 python setup.py build
 
 # Install in editable mode for development
@@ -81,7 +81,7 @@ pip install -e .
 ```
 
 The `python setup.py build` command will:
-1. Download and compile Redis from source (version in `versions.cfg`)
+1. Download and compile Valkey from source (version in `versions.cfg`)
 2. Download the FalkorDB module (version in `versions.cfg`)
 3. Copy binaries to `redislite/bin/` with proper permissions
 
@@ -89,7 +89,7 @@ The `python setup.py build` command will:
 
 ### 1. Redis Client (`redislite/client.py`)
 - Wraps redis-py client
-- Manages embedded Redis server lifecycle
+- Manages embedded Valkey server lifecycle
 - Provides standard Redis key-value operations
 - Handles server configuration and cleanup
 
@@ -100,7 +100,7 @@ The `python setup.py build` command will:
 - Implements `Graph` class for Cypher query execution
 
 ### 3. Configuration (`redislite/configuration.py`)
-- Generates Redis server configuration
+- Generates Valkey server configuration
 - Manages server settings and security
 - Handles persistence and storage options
 
@@ -197,9 +197,9 @@ python -m build
 ```
 
 ### Environment Variables
-Canonical versions are defined in **`versions.cfg`** at the repo root — edit that single file to update both Redis and FalkorDB versions everywhere.
+Canonical versions are defined in **`versions.cfg`** at the repo root — edit that single file to update both Valkey and FalkorDB versions everywhere.
 
-- `REDIS_VERSION`: Override the Redis version (default: value in `versions.cfg`)
+- `VALKEY_VERSION`: Override the Valkey version (default: value in `versions.cfg`)
 - `FALKORDB_VERSION`: Override the FalkorDB module version (default: value in `versions.cfg`)
 
 ### Platform-Specific Builds
@@ -267,11 +267,10 @@ All source files should include copyright header:
 4. See `examples/async_example.py` for usage patterns
 5. Async clients manage embedded server lifecycle same as sync clients
 
-### Updating Redis Version
-1. Set `REDIS_VERSION` environment variable
+### Updating Valkey Version
+1. Update `VALKEY_VERSION` in `versions.cfg` (or set the environment variable for a local override)
 2. Run `python setup.py build`
 3. Test with full test suite
-4. Update version in CI workflows
 
 ### Updating FalkorDB Module
 1. Set `FALKORDB_VERSION` environment variable
