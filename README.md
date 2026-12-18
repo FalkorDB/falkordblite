@@ -167,6 +167,41 @@ for row in result.result_set:
     print(row)
 ```
 
+### Upgrading a database from FalkorDBLite 0.14.0 and earlier
+
+Releases after 0.14.0 bundle Valkey; earlier releases bundled Redis. A
+database saved by **0.12.0 through 0.14.0** opens directly in the new release;
+it is converted to Valkey's format on the next save, after which those older
+releases can no longer open it.
+
+A database saved by **0.1.0 through 0.11.0** does not open directly. Releases
+0.1.0 to 0.9.0 wrote graphs in an encoding the current FalkorDB module no longer
+reads, and 0.10.0 and 0.11.0 also saved FalkorDB's internal telemetry streams in
+a Redis format Valkey cannot read. Open and save the file once with 0.11.0 and
+then once with 0.14.0, each in a temporary virtual environment, before opening
+it with the new release. With the database closed, and a Python 3.12 to 3.14
+interpreter:
+
+```bash
+DB=/path/to/your.db
+cp "$DB" "$DB.bak"  # keep a backup
+for v in 0.11.0 0.14.0; do
+    python3 -m venv "/tmp/falkordblite-$v"
+    "/tmp/falkordblite-$v/bin/pip" install --quiet "falkordblite==$v"
+    "/tmp/falkordblite-$v/bin/python" -c '
+import os, sys
+from redislite.falkordb_client import FalkorDB
+db = FalkorDB(os.path.abspath(sys.argv[1]))
+db.client.save()
+db.close()
+' "$DB"
+done
+```
+
+This carries over graph data: nodes, relationships, their properties, indexes
+and constraints. Other Redis data in the file is not covered: loading stops if
+it holds a value Valkey cannot read, such as a hash with per-field expiration.
+
 ## Compatibility
 
 It's possible to MonkeyPatch the normal Redis classes to allow modules 
