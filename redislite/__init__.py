@@ -130,7 +130,7 @@ def _ensure_binaries():
                 dst = os.path.join(bin_dir, binary)
                 if os.path.exists(src) and not os.path.exists(dst):
                     shutil.copy2(src, dst)
-                    os.chmod(dst, 0o755)
+                    os.chmod(dst, 0o700)
             break
 
 try:

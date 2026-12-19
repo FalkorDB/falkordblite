@@ -311,6 +311,26 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                 redislite._ensure_binaries()
 
             self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
+            self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o700)
+
+    def test_editable_build_copies_binaries_with_owner_only_permissions(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            build_scripts = root / 'build' / 'scripts'
+            build_scripts.mkdir(parents=True)
+            for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
+                (build_scripts / binary).write_bytes(b'built binary')
+            command = setup.PostBuildCopyBinaries()
+            build = type('BuildCommand', (), {'build_scripts': str(build_scripts)})()
+
+            with patch.object(setup, 'BASEPATH', directory), \
+                    patch.object(command, 'get_finalized_command', return_value=build, create=True):
+                command.copy_binaries_to_source()
+
+            for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
+                mode = (root / 'redislite' / 'bin' / binary).stat().st_mode & 0o777
+                self.assertEqual(mode, 0o700)
 
     def test_arm_macos_wheels_do_not_claim_intel_support(self):
         setup = load_setup()
