@@ -31,16 +31,16 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            redis_path = root / 'redis.submodule'
-            redis_path.mkdir()
-            (redis_path / 'FALKORDBLITE_VERSION').write_text('old\n', encoding='utf-8')
+            valkey_path = root / 'valkey.submodule'
+            valkey_path.mkdir()
+            (valkey_path / 'FALKORDBLITE_VERSION').write_text('old\n', encoding='utf-8')
             module_path = root / 'falkordb.so'
             module_path.write_bytes(b'old module')
             (root / 'falkordb.version').write_text('old\n', encoding='utf-8')
 
-            def refresh_redis():
-                (redis_path / 'FALKORDBLITE_VERSION').write_text(
-                    setup.REDIS_VERSION + '\n', encoding='utf-8'
+            def refresh_valkey():
+                (valkey_path / 'FALKORDBLITE_VERSION').write_text(
+                    setup.VALKEY_VERSION + '\n', encoding='utf-8'
                 )
 
             def refresh_falkordb():
@@ -50,12 +50,12 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                 )
 
             with patch.object(setup, 'BASEPATH', directory), \
-                    patch.object(setup, 'REDIS_PATH', str(redis_path)), \
-                    patch.object(setup, 'download_redis_submodule', side_effect=refresh_redis) as redis, \
+                    patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
+                    patch.object(setup, 'download_valkey_submodule', side_effect=refresh_valkey) as valkey, \
                     patch.object(setup, 'download_falkordb_module', side_effect=refresh_falkordb) as falkordb:
                 setup.ensure_build_sources()
 
-            redis.assert_called_once_with()
+            valkey.assert_called_once_with()
             falkordb.assert_called_once_with()
             self.assertEqual(module_path.read_bytes(), b'new module')
 
@@ -63,10 +63,10 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            redis_path = root / 'redis.submodule'
-            redis_path.mkdir()
-            (redis_path / 'FALKORDBLITE_VERSION').write_text(
-                setup.REDIS_VERSION + '\n', encoding='utf-8'
+            valkey_path = root / 'valkey.submodule'
+            valkey_path.mkdir()
+            (valkey_path / 'FALKORDBLITE_VERSION').write_text(
+                setup.VALKEY_VERSION + '\n', encoding='utf-8'
             )
             module_path = root / 'falkordb.so'
             module_path.write_bytes(b'module')
@@ -75,13 +75,37 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             )
 
             with patch.object(setup, 'BASEPATH', directory), \
-                    patch.object(setup, 'REDIS_PATH', str(redis_path)), \
-                    patch.object(setup, 'download_redis_submodule') as redis, \
+                    patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
+                    patch.object(setup, 'download_valkey_submodule') as valkey, \
                     patch.object(setup, 'download_falkordb_module') as falkordb:
                 setup.ensure_build_sources()
 
-            redis.assert_not_called()
+            valkey.assert_not_called()
             falkordb.assert_not_called()
+
+    def test_matching_cached_module_gets_owner_execute_permission(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            valkey_path = root / 'valkey.submodule'
+            valkey_path.mkdir()
+            (valkey_path / 'FALKORDBLITE_VERSION').write_text(
+                setup.VALKEY_VERSION + '\n', encoding='utf-8'
+            )
+            module_path = root / 'falkordb.so'
+            module_path.write_bytes(b'module')
+            module_path.chmod(0o640)
+            (root / 'falkordb.version').write_text(
+                setup._falkordb_module_marker() + '\n', encoding='utf-8'
+            )
+
+            with patch.object(setup, 'BASEPATH', directory), \
+                    patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
+                    patch.object(setup, 'download_valkey_submodule'), \
+                    patch.object(setup, 'download_falkordb_module'):
+                setup.ensure_build_sources()
+
+            self.assertEqual(module_path.stat().st_mode & 0o777, 0o740)
 
     def test_cached_module_of_another_flavor_is_refreshed(self):
         # A cache from before the switch to the RHEL 9 Linux builds holds the generic
@@ -93,10 +117,10 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                     patch('platform.system', return_value='Linux'), \
                     patch('platform.machine', return_value='x86_64'):
                 root = Path(directory)
-                redis_path = root / 'redis.submodule'
-                redis_path.mkdir()
-                (redis_path / 'FALKORDBLITE_VERSION').write_text(
-                    setup.REDIS_VERSION + '\n', encoding='utf-8'
+                valkey_path = root / 'valkey.submodule'
+                valkey_path.mkdir()
+                (valkey_path / 'FALKORDBLITE_VERSION').write_text(
+                    setup.VALKEY_VERSION + '\n', encoding='utf-8'
                 )
                 module_path = root / 'falkordb.so'
                 module_path.write_bytes(b'generic module')
@@ -109,13 +133,13 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                     )
 
                 with patch.object(setup, 'BASEPATH', directory), \
-                        patch.object(setup, 'REDIS_PATH', str(redis_path)), \
-                        patch.object(setup, 'download_redis_submodule') as redis, \
+                        patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
+                        patch.object(setup, 'download_valkey_submodule') as valkey, \
                         patch.object(setup, 'download_falkordb_module',
                                      side_effect=refresh_falkordb) as falkordb:
                     setup.ensure_build_sources()
 
-                redis.assert_not_called()
+                valkey.assert_not_called()
                 falkordb.assert_called_once_with()
                 self.assertEqual(module_path.read_bytes(), b'rhel9 module')
                 self.assertEqual(
@@ -124,16 +148,16 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                 )
 
     def test_prerelease_tag_uses_recorded_source_tag_not_version_header(self):
-        with patch.dict(os.environ, {'REDIS_VERSION': '8.0-rc1'}, clear=True):
+        with patch.dict(os.environ, {'VALKEY_VERSION': '9.0.0-rc1'}, clear=True):
             setup = load_setup()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            redis_path = root / 'redis.submodule'
-            redis_path.mkdir()
-            (redis_path / 'FALKORDBLITE_VERSION').write_text('8.0-rc1\n', encoding='utf-8')
-            (redis_path / 'src').mkdir()
-            (redis_path / 'src' / 'version.h').write_text(
-                '#define REDIS_VERSION "7.9.240"\n', encoding='utf-8'
+            valkey_path = root / 'valkey.submodule'
+            valkey_path.mkdir()
+            (valkey_path / 'FALKORDBLITE_VERSION').write_text('9.0.0-rc1\n', encoding='utf-8')
+            (valkey_path / 'src').mkdir()
+            (valkey_path / 'src' / 'version.h').write_text(
+                '#define VALKEY_VERSION "8.9.240"\n', encoding='utf-8'
             )
             (root / 'falkordb.so').write_bytes(b'module')
             (root / 'falkordb.version').write_text(
@@ -141,11 +165,11 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             )
 
             with patch.object(setup, 'BASEPATH', directory), \
-                    patch.object(setup, 'REDIS_PATH', str(redis_path)), \
-                    patch.object(setup, 'download_redis_submodule') as redis:
+                    patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
+                    patch.object(setup, 'download_valkey_submodule') as valkey:
                 setup.ensure_build_sources()
 
-            redis.assert_not_called()
+            valkey.assert_not_called()
 
     def test_failed_module_refresh_invalidates_old_version_marker(self):
         setup = load_setup()
@@ -162,7 +186,7 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             self.assertFalse(marker.exists())
 
     def test_notice_uses_the_selected_source_tags(self):
-        overrides = {'REDIS_VERSION': '8-test', 'FALKORDB_VERSION': 'v-test'}
+        overrides = {'VALKEY_VERSION': '9-test', 'FALKORDB_VERSION': 'v-test'}
         for env in ({}, overrides):
             with self.subTest(env=env), patch.dict(os.environ, env, clear=True), \
                     tempfile.TemporaryDirectory() as directory:
@@ -172,9 +196,9 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                 with patch.object(setup, 'BASEPATH', directory):
                     setup.write_license_notice()
                 notice = (Path(directory) / 'NOTICE').read_text(encoding='utf-8')
-                redis = versions['REDIS_VERSION']
+                valkey = versions['VALKEY_VERSION']
                 falkordb = versions['FALKORDB_VERSION']
-                self.assertIn(f'Source: https://github.com/redis/redis/tree/{redis}\n', notice)
+                self.assertIn(f'Source: https://github.com/valkey-io/valkey/tree/{valkey}\n', notice)
                 self.assertIn(f'Source: https://github.com/FalkorDB/FalkorDB/tree/{falkordb}\n', notice)
                 self.assertIn(f'https://github.com/FalkorDB/FalkorDB/tree/{falkordb}/deps\n', notice)
                 if not env:
@@ -218,26 +242,30 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             for name in ('LICENSES', 'src'):
                 shutil.copytree(source / name, root / name)
 
-            redis = root / 'redis.submodule'
-            (redis / 'bin').mkdir(parents=True)
-            (redis / 'src').mkdir()
-            (redis / 'deps' / 'lua' / 'src').mkdir(parents=True)
-            (redis / 'FALKORDBLITE_VERSION').write_text(setup.REDIS_VERSION + '\n')
-            (redis / 'src' / 'server.c').write_text('/* Redis source */')
-            (redis / 'bin' / 'redis-server').write_bytes(b'cached server')
-            (redis / 'src' / 'redis-server').write_bytes(b'cached server')
-            (redis / 'src' / 'server.o').write_bytes(b'cached object')
-            (redis / 'src' / '.make-settings').write_text('cached settings')
-            (redis / 'deps' / 'lua' / 'src' / 'liblua.a').write_bytes(b'cached library')
-            (redis / 'deps' / 'lua' / 'src' / 'lua').write_bytes(b'cached executable')
+            valkey = root / 'valkey.submodule'
+            (valkey / 'bin').mkdir(parents=True)
+            (valkey / 'src').mkdir()
+            (valkey / 'deps' / 'lua' / 'src').mkdir(parents=True)
+            (valkey / 'FALKORDBLITE_VERSION').write_text(setup.VALKEY_VERSION + '\n')
+            (valkey / 'src' / 'server.c').write_text('/* Valkey source */')
+            (valkey / 'bin' / 'valkey-server').write_bytes(b'cached server')
+            (valkey / 'src' / 'valkey-server').write_bytes(b'cached server')
+            (valkey / 'src' / 'server.o').write_bytes(b'cached object')
+            (valkey / 'src' / '.make-settings').write_text('cached settings')
+            (valkey / 'deps' / 'lua' / 'src' / 'liblua.a').write_bytes(b'cached library')
+            (valkey / 'deps' / 'lua' / 'src' / 'lua').write_bytes(b'cached executable')
             (root / 'falkordb.so').write_bytes(b'cached module')
             (root / 'falkordb.version').write_text(setup.FALKORDB_VERSION + '\n')
             package = root / 'redislite'
             (package / 'bin').mkdir(parents=True)
             (package / '__init__.py').write_text('')
             (package / 'package_metadata.json').write_text('{}')
-            (package / 'bin' / 'redis-server').write_bytes(b'cached server')
+            (package / 'bin' / 'valkey-server').write_bytes(b'cached server')
             (package / 'bin' / 'falkordb.so').write_bytes(b'cached module')
+            test_data = root / 'tests' / 'data'
+            test_data.mkdir(parents=True)
+            shutil.copy2(source / 'tests' / 'data' / 'redis-8.10.2.rdb',
+                         test_data / 'redis-8.10.2.rdb')
 
             subprocess.run(
                 [sys.executable, 'setup.py', 'sdist', '--dist-dir', 'dist'],
@@ -248,18 +276,136 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                     Path(*Path(name).parts[1:]).as_posix()
                     for name in archive.getnames()
                 }
-            self.assertIn('redis.submodule/FALKORDBLITE_VERSION', paths)
-            self.assertIn('redis.submodule/src/server.c', paths)
-            for path in ('redis.submodule/bin/redis-server',
-                         'redis.submodule/src/redis-server',
-                         'redis.submodule/src/server.o',
-                         'redis.submodule/src/.make-settings',
-                         'redis.submodule/deps/lua/src/liblua.a',
-                         'redis.submodule/deps/lua/src/lua'):
+            self.assertIn('valkey.submodule/FALKORDBLITE_VERSION', paths)
+            self.assertIn('valkey.submodule/src/server.c', paths)
+            for path in ('valkey.submodule/bin/valkey-server',
+                         'valkey.submodule/src/valkey-server',
+                         'valkey.submodule/src/server.o',
+                         'valkey.submodule/src/.make-settings',
+                         'valkey.submodule/deps/lua/src/liblua.a',
+                         'valkey.submodule/deps/lua/src/lua'):
                 self.assertNotIn(path, paths)
             self.assertNotIn('falkordb.so', paths)
             self.assertNotIn('falkordb.version', paths)
             self.assertFalse(any(path.startswith('redislite/bin/') for path in paths))
+            self.assertIn('tests/data/redis-8.10.2.rdb', paths)
+
+    def test_legacy_redis_binaries_are_removed_from_build_staging(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_bin = root / 'redislite' / 'bin'
+            build_scripts = root / 'build' / 'scripts'
+            build_lib_bin = root / 'build' / 'lib' / 'redislite' / 'bin'
+            for path in (source_bin, build_scripts, build_lib_bin):
+                path.mkdir(parents=True)
+                for binary in ('redis-server', 'redis-cli'):
+                    (path / binary).write_text('legacy binary')
+                (path / 'valkey-server').write_text('current binary')
+
+            command = setup.BuildValkey(Distribution())
+            command.build_scripts = str(build_scripts)
+            command.build_lib = str(build_lib_bin.parents[1])
+            with patch.object(setup, 'BASEPATH', directory):
+                command._remove_legacy_redis_binaries()
+
+            for path in (source_bin, build_scripts, build_lib_bin):
+                self.assertFalse((path / 'redis-server').exists())
+                self.assertFalse((path / 'redis-cli').exists())
+                self.assertTrue((path / 'valkey-server').exists())
+
+            for path in (source_bin, build_scripts, build_lib_bin):
+                (path / 'redis-server').write_text('legacy binary')
+                (path / 'redis-cli').write_text('legacy binary')
+            command.dry_run = True
+            with patch.object(setup, 'BASEPATH', directory):
+                command._remove_legacy_redis_binaries()
+            for path in (source_bin, build_scripts, build_lib_bin):
+                self.assertTrue((path / 'redis-server').exists())
+                self.assertTrue((path / 'redis-cli').exists())
+
+    def test_editable_install_repairs_missing_valkey_cli(self):
+        import redislite
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / 'redislite'
+            bin_dir = package / 'bin'
+            build_scripts = root / 'build' / 'scripts'
+            bin_dir.mkdir(parents=True)
+            build_scripts.mkdir(parents=True)
+            (bin_dir / 'valkey-server').write_bytes(b'existing server')
+            (bin_dir / 'falkordb.so').write_bytes(b'existing module')
+            versioned_build = root / 'build' / 'scripts-3.12'
+            versioned_build.mkdir(parents=True)
+            (versioned_build / 'valkey-server').write_bytes(b'versioned server')
+            (versioned_build / 'falkordb.so').write_bytes(b'versioned module')
+            for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
+                source = build_scripts / binary
+                source.write_bytes(f'built {binary}'.encode())
+                source.chmod(0o755 if binary != 'falkordb.so' else 0o644)
+
+            version_info = type('VersionInfo', (), {'major': 3, 'minor': 12})()
+            with patch.object(redislite, '__file__', str(package / '__init__.py')), \
+                    patch.object(sys, 'version_info', version_info):
+                def fail_after_partial_copy(source, destination):
+                    Path(destination).write_bytes(b'partial')
+                    raise OSError('copy interrupted')
+
+                with patch('shutil.copy2', side_effect=fail_after_partial_copy), \
+                        self.assertRaises(OSError):
+                    redislite._ensure_binaries()
+                self.assertFalse((bin_dir / 'valkey-cli').exists())
+                redislite._ensure_binaries()
+
+            self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
+            self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o755)
+
+    def test_valkey_compile_failure_stops_binary_copy(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            command = setup.BuildValkey(Distribution())
+            command.build_scripts = directory
+            command.build_lib = directory
+            command.verbose = 0
+            command.dry_run = False
+
+            with patch.object(setup.build, 'run'), \
+                    patch.object(command, '_remove_legacy_redis_binaries'), \
+                    patch.object(command, 'execute',
+                                 side_effect=lambda function, args, message: function(*args)), \
+                    patch.object(command, 'mkpath'), \
+                    patch.object(setup, 'VALKEY_PATH', directory), \
+                    patch.object(setup, 'check_call',
+                                 side_effect=subprocess.CalledProcessError(2, ['make'])), \
+                    patch.object(command, 'copy_file') as copy_file:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    command.run()
+
+            copy_file.assert_not_called()
+
+    def test_editable_build_preserves_binary_permissions(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            build_scripts = root / 'build' / 'scripts'
+            build_scripts.mkdir(parents=True)
+            for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
+                source = build_scripts / binary
+                source.write_bytes(b'built binary')
+                source.chmod(0o755 if binary != 'falkordb.so' else 0o644)
+            command = setup.PostBuildCopyBinaries()
+            build = type('BuildCommand', (), {'build_scripts': str(build_scripts)})()
+
+            with patch.object(setup, 'BASEPATH', directory), \
+                    patch.object(command, 'get_finalized_command', return_value=build, create=True):
+                command.copy_binaries_to_source()
+
+            for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
+                mode = (root / 'redislite' / 'bin' / binary).stat().st_mode & 0o777
+                self.assertEqual(
+                    mode, 0o755 if binary != 'falkordb.so' else 0o644
+                )
 
     def test_arm_macos_wheels_do_not_claim_intel_support(self):
         setup = load_setup()
@@ -295,18 +441,18 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
         for machine in ('x86_64', 'amd64'):
             with self.subTest(machine=machine), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                redis_path = root / 'redis.submodule'
-                redis_path.mkdir()
-                (redis_path / 'FALKORDBLITE_VERSION').write_text(setup.REDIS_VERSION + '\n')
+                valkey_path = root / 'valkey.submodule'
+                valkey_path.mkdir()
+                (valkey_path / 'FALKORDBLITE_VERSION').write_text(setup.VALKEY_VERSION + '\n')
                 (root / 'falkordb.so').write_bytes(b'cached module')
                 (root / 'falkordb.version').write_text(setup.FALKORDB_VERSION + '\n')
                 with patch.object(setup, 'BASEPATH', directory), \
-                        patch.object(setup, 'REDIS_PATH', str(redis_path)), \
+                        patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
                         patch('platform.system', return_value='Darwin'), \
                         patch('platform.machine', return_value=machine), \
-                        patch.object(setup, 'download_redis_submodule') as redis, \
+                        patch.object(setup, 'download_valkey_submodule') as valkey, \
                         patch.object(setup, 'download_falkordb_module') as falkordb:
                     with self.assertRaisesRegex(RuntimeError, 'macOS.*x86_64'):
                         setup.ensure_build_sources()
-                    redis.assert_not_called()
+                    valkey.assert_not_called()
                     falkordb.assert_not_called()

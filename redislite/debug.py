@@ -18,17 +18,17 @@ This will output information like the following::
         Version: 1.0.171
         Module Path: /tmp/redislite/lib/python3.4/site-packages/redislite
 
-        Installed Redis Server:
-            Redis Executable: /tmp/redislite/lib/python3.4/site-packages/redislite/bin/redis-server
-            build = 3a2b5dab9c14cd5e
-            sha = 4657e47d:1
-            bits = 64
-            v = 2.8.17
+        Installed Valkey Server:
+            Valkey Executable: /tmp/redislite/lib/python3.12/site-packages/redislite/bin/valkey-server
+            v = 9.2.2
+            sha = 00000000:0
             malloc = libc
+            bits = 64
+            build = 3a2b5dab9c14cd5e
 
-        Found redis-server: /tmp/redislite/lib/python3.4/site-packages/redislite/bin/redis-server
-            v = 2.8.17
-            sha = 4657e47d:1
+        Found valkey-server: /tmp/redislite/lib/python3.12/site-packages/redislite/bin/valkey-server
+            v = 9.2.2
+            sha = 00000000:0
             malloc = libc
             bits = 64
             build = 3a2b5dab9c14cd5e
@@ -58,17 +58,17 @@ def debug_info_list():
     :return:
     """
     info = []
-    redis_server = find_executable('redis-server')
+    redis_server = find_executable('valkey-server')
     if __redis_executable__:  # pragma: no cover
         redis_server = __redis_executable__
     info.append("Redislite debug information:")
     info.append('\tVersion: %s' % __version__)
     info.append('\tModule Path: %s' % os.path.dirname(__file__))
-    info.append('\n\tInstalled Redis Server:')
-    info.append('\t\tRedis Executable: %s' % redis_server)
+    info.append('\n\tInstalled Valkey Server:')
+    info.append('\t\tValkey Executable: %s' % redis_server)
     for key, value in __redis_server_info__.items():  # pragma: no cover
         info.append('\t\t%s = %s' % (key, value))
-    info.append('\n\tFound redis-server: %s' % redis_server)
+    info.append('\n\tFound valkey-server: %s' % redis_server)
     for item in os.popen('%s --version' % redis_server).read().strip().split():
         if '=' in item:
             key, value = item.split('=')
@@ -94,7 +94,7 @@ def debug_info():
 
 def print_debug_info():
     """
-    Display information about the redislite build, and redis-server on stdout.
+    Display information about the redislite build, and valkey-server on stdout.
     :return:
     """
     print(debug_info())

@@ -34,14 +34,14 @@ class TestRedislitePatch(unittest.TestCase):
 
     def _redis_server_processes(self):
         """
-        Return count of process objects for all redis-server processes started
+        Return count of process objects for all valkey-server processes started
         by the current user.
         :return:
         """
         processes = []
         for proc in psutil.process_iter():
             try:
-                if proc.name() == 'redis-server':
+                if proc.name() == 'valkey-server':
                     if proc.username() == getpass.getuser():
                         processes.append(proc)
             except psutil.NoSuchProcess:

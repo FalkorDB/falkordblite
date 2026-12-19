@@ -6,7 +6,9 @@ Async
 AsyncFalkorDB
 AsyncGraph
 AsyncRedis
+BSD
 BSL
+CC0
 CLI
 Codecov
 Cypher
@@ -16,13 +18,16 @@ EOL
 FastAPI
 FalkorDB
 FalkorDBLite
+FalkorDB's
 GPLv
 Fedora
 GitHub
 GitHub's
 Hiredis
+ISC
 Homebrew
 LLVM
+LZ
 Lua
 Makefile
 MonkeyPatch
@@ -37,6 +42,8 @@ RSALv
 Redhat
 Redis
 RedisLite
+README's
+REUSE
 Redislite
 SSPLv1
 SSPLv
@@ -45,7 +52,10 @@ TRE
 Taskset
 UUID
 Ubuntu
+Valkey
+Valkey's
 XCode
+Zlib
 aiohttp
 alice
 async
@@ -99,6 +109,7 @@ jira
 json
 ldd
 libomp
+libvalkey
 lifecycle
 linenoise
 localhost
@@ -137,6 +148,7 @@ reqs
 ro
 runnable
 runtime
+valkey
 sdist
 semver
 serialization
