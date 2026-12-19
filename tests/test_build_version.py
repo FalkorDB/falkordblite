@@ -83,6 +83,30 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             valkey.assert_not_called()
             falkordb.assert_not_called()
 
+    def test_matching_cached_module_gets_owner_execute_permission(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            valkey_path = root / 'valkey.submodule'
+            valkey_path.mkdir()
+            (valkey_path / 'FALKORDBLITE_VERSION').write_text(
+                setup.VALKEY_VERSION + '\n', encoding='utf-8'
+            )
+            module_path = root / 'falkordb.so'
+            module_path.write_bytes(b'module')
+            module_path.chmod(0o640)
+            (root / 'falkordb.version').write_text(
+                setup._falkordb_module_marker() + '\n', encoding='utf-8'
+            )
+
+            with patch.object(setup, 'BASEPATH', directory), \
+                    patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
+                    patch.object(setup, 'download_valkey_submodule'), \
+                    patch.object(setup, 'download_falkordb_module'):
+                setup.ensure_build_sources()
+
+            self.assertEqual(module_path.stat().st_mode & 0o777, 0o740)
+
     def test_cached_module_of_another_flavor_is_refreshed(self):
         # A cache from before the switch to the RHEL 9 Linux builds holds the generic
         # module under the same release: its marker names no (or another) flavor, so

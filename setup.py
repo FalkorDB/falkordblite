@@ -9,6 +9,7 @@ import json
 import logging
 import pathlib
 import platform
+import stat
 import subprocess
 import ssl
 
@@ -164,6 +165,9 @@ def ensure_build_sources():
             raise RuntimeError(
                 f'FalkorDB module does not match requested build {expected_module}'
             )
+
+    module_mode = stat.S_IMODE(module_path.stat().st_mode)
+    module_path.chmod(module_mode | stat.S_IXUSR)
 
 
 def get_ssl_context():
