@@ -317,7 +317,9 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             (versioned_build / 'valkey-server').write_bytes(b'versioned server')
             (versioned_build / 'falkordb.so').write_bytes(b'versioned module')
             for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
-                (build_scripts / binary).write_bytes(f'built {binary}'.encode())
+                source = build_scripts / binary
+                source.write_bytes(f'built {binary}'.encode())
+                source.chmod(0o755 if binary != 'falkordb.so' else 0o644)
 
             version_info = type('VersionInfo', (), {'major': 3, 'minor': 12})()
             with patch.object(redislite, '__file__', str(package / '__init__.py')), \
@@ -333,7 +335,7 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                 redislite._ensure_binaries()
 
             self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
-            self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o750)
+            self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o755)
 
     def test_valkey_compile_failure_stops_binary_copy(self):
         setup = load_setup()
@@ -358,14 +360,16 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
 
             copy_file.assert_not_called()
 
-    def test_editable_build_copies_binaries_with_group_access(self):
+    def test_editable_build_preserves_binary_permissions(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             build_scripts = root / 'build' / 'scripts'
             build_scripts.mkdir(parents=True)
             for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
-                (build_scripts / binary).write_bytes(b'built binary')
+                source = build_scripts / binary
+                source.write_bytes(b'built binary')
+                source.chmod(0o755 if binary != 'falkordb.so' else 0o644)
             command = setup.PostBuildCopyBinaries()
             build = type('BuildCommand', (), {'build_scripts': str(build_scripts)})()
 
@@ -375,7 +379,9 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
 
             for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
                 mode = (root / 'redislite' / 'bin' / binary).stat().st_mode & 0o777
-                self.assertEqual(mode, 0o750)
+                self.assertEqual(
+                    mode, 0o755 if binary != 'falkordb.so' else 0o644
+                )
 
     def test_arm_macos_wheels_do_not_claim_intel_support(self):
         setup = load_setup()

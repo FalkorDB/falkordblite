@@ -127,7 +127,6 @@ def _ensure_binaries():
             os.close(fd)
             try:
                 shutil.copy2(src, temp_path)
-                os.chmod(temp_path, 0o750)
                 os.replace(temp_path, dst)
             finally:
                 if os.path.exists(temp_path):

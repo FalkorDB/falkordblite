@@ -292,8 +292,7 @@ class BuildValkey(build):
             dst = os.path.join(source_bin, binary)
             if os.path.exists(src):
                 shutil.copy2(src, dst)
-                os.chmod(dst, 0o750)
-                logger.debug('Copied and set permissions: %s -> %s', src, dst)
+                logger.debug('Copied binary: %s -> %s', src, dst)
         
         print('*' * 80)
         print('Binaries copied to redislite/bin/ for editable install')
@@ -348,10 +347,6 @@ class BuildValkey(build):
             if os.path.exists(falkordb_module):
                 logger.debug('copy: %s -> %s', falkordb_module, self.build_scripts)
                 self.copy_file(falkordb_module, self.build_scripts)
-                # Set executable permissions on the FalkorDB module
-                dest_falkordb = os.path.join(self.build_scripts, 'falkordb.so')
-                os.chmod(dest_falkordb, 0o750)
-                logger.debug('Set executable permissions on %s', dest_falkordb)
             
             # Also copy binaries to source directory for editable installs
             self._copy_binaries_to_source()
@@ -382,8 +377,7 @@ class PostBuildCopyBinaries:
             dst = os.path.join(source_bin, binary)
             if os.path.exists(src):
                 shutil.copy2(src, dst)
-                os.chmod(dst, 0o750)
-                logger.debug('Copied and set permissions: %s -> %s', src, dst)
+                logger.debug('Copied binary: %s -> %s', src, dst)
                 copied.append(dst)
 
         print('*' * 80)
