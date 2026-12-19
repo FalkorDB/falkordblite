@@ -255,6 +255,21 @@ def download_falkordb_module():
 class BuildValkey(build):
     global REDIS_SERVER_METADATA
 
+    def _remove_legacy_redis_binaries(self):
+        directories = (
+            os.path.join(BASEPATH, 'redislite', 'bin'),
+            self.build_scripts,
+            os.path.join(self.build_lib, 'redislite', 'bin'),
+        )
+        for directory in directories:
+            if not directory:
+                continue
+            for binary in ('redis-server', 'redis-cli'):
+                path = os.path.join(directory, binary)
+                if os.path.lexists(path):
+                    os.remove(path)
+                    logger.debug('Removed stale Redis binary: %s', path)
+
     def _copy_binaries_to_source(self):
         """Copy built binaries to redislite/bin/ in the source directory for editable installs"""
         if not self.build_scripts or not os.path.exists(self.build_scripts):
@@ -283,6 +298,8 @@ class BuildValkey(build):
         print('*' * 80)
 
     def run(self):
+        self._remove_legacy_redis_binaries()
+
         # run original build code
         build.run(self)
 

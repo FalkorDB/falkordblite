@@ -172,7 +172,8 @@ for row in result.result_set:
 Releases after 0.14.0 bundle Valkey; earlier releases bundled Redis. A
 database saved by **0.12.0 through 0.14.0** opens directly in the new release;
 it is converted to Valkey's format on the next save, after which those older
-releases can no longer open it.
+releases can no longer open it. Back up the database before opening it; restore
+that backup if you need to return to an older release.
 
 A database saved by **0.1.0 through 0.11.0** does not open directly. Releases
 0.1.0 to 0.9.0 wrote graphs in an encoding the current FalkorDB module no longer
@@ -184,6 +185,7 @@ interpreter:
 
 ```bash
 DB=/path/to/your.db
+set -e
 cp "$DB" "$DB.bak"  # keep a backup
 for v in 0.11.0 0.14.0; do
     python3 -m venv "/tmp/falkordblite-$v"

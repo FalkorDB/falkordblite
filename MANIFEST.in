@@ -18,6 +18,7 @@ exclude valkey.submodule/deps/lua/src/lua valkey.submodule/deps/lua/src/luac
 
 include src/dummy.c
 include redislite/package_metadata.json
+include tests/data/redis-8.10.2.rdb
 exclude falkordb.so
 exclude falkordb.version
 prune redislite/bin

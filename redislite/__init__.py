@@ -94,11 +94,12 @@ if os.path.exists(_metadata_file):  # pragma: no cover
 
 # Auto-copy binaries from build directory for editable installs
 def _ensure_binaries():
-    """Ensure valkey-server and falkordb.so are in redislite/bin/ for editable installs"""
+    """Ensure Valkey binaries and falkordb.so are in redislite/bin/ for editable installs."""
     bin_dir = os.path.join(os.path.dirname(__file__), 'bin')
     
     # Check if binaries already exist
     if os.path.exists(os.path.join(bin_dir, 'valkey-server')) and \
+       os.path.exists(os.path.join(bin_dir, 'valkey-cli')) and \
        os.path.exists(os.path.join(bin_dir, 'falkordb.so')):
         return  # All good
     

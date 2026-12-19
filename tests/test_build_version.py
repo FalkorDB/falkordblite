@@ -238,6 +238,10 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             (package / 'package_metadata.json').write_text('{}')
             (package / 'bin' / 'valkey-server').write_bytes(b'cached server')
             (package / 'bin' / 'falkordb.so').write_bytes(b'cached module')
+            test_data = root / 'tests' / 'data'
+            test_data.mkdir(parents=True)
+            shutil.copy2(source / 'tests' / 'data' / 'redis-8.10.2.rdb',
+                         test_data / 'redis-8.10.2.rdb')
 
             subprocess.run(
                 [sys.executable, 'setup.py', 'sdist', '--dist-dir', 'dist'],
@@ -260,6 +264,53 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             self.assertNotIn('falkordb.so', paths)
             self.assertNotIn('falkordb.version', paths)
             self.assertFalse(any(path.startswith('redislite/bin/') for path in paths))
+            self.assertIn('tests/data/redis-8.10.2.rdb', paths)
+
+    def test_legacy_redis_binaries_are_removed_from_build_staging(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_bin = root / 'redislite' / 'bin'
+            build_scripts = root / 'build' / 'scripts'
+            build_lib_bin = root / 'build' / 'lib' / 'redislite' / 'bin'
+            for path in (source_bin, build_scripts, build_lib_bin):
+                path.mkdir(parents=True)
+                for binary in ('redis-server', 'redis-cli'):
+                    (path / binary).write_text('legacy binary')
+                (path / 'valkey-server').write_text('current binary')
+
+            command = setup.BuildValkey(Distribution())
+            command.build_scripts = str(build_scripts)
+            command.build_lib = str(build_lib_bin.parents[1])
+            with patch.object(setup, 'BASEPATH', directory):
+                command._remove_legacy_redis_binaries()
+
+            for path in (source_bin, build_scripts, build_lib_bin):
+                self.assertFalse((path / 'redis-server').exists())
+                self.assertFalse((path / 'redis-cli').exists())
+                self.assertTrue((path / 'valkey-server').exists())
+
+    def test_editable_install_repairs_missing_valkey_cli(self):
+        import redislite
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / 'redislite'
+            bin_dir = package / 'bin'
+            build_scripts = root / 'build' / 'scripts'
+            bin_dir.mkdir(parents=True)
+            build_scripts.mkdir(parents=True)
+            (bin_dir / 'valkey-server').write_bytes(b'existing server')
+            (bin_dir / 'falkordb.so').write_bytes(b'existing module')
+            for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
+                (build_scripts / binary).write_bytes(f'built {binary}'.encode())
+
+            version_info = type('VersionInfo', (), {'major': 3, 'minor': 12})()
+            with patch.object(redislite, '__file__', str(package / '__init__.py')), \
+                    patch.object(sys, 'version_info', version_info):
+                redislite._ensure_binaries()
+
+            self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
 
     def test_arm_macos_wheels_do_not_claim_intel_support(self):
         setup = load_setup()
