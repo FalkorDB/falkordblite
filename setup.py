@@ -28,7 +28,7 @@ import tempfile
 from distutils.command.build import build
 from distutils.core import Extension
 import distutils.util
-from subprocess import call, check_output, CalledProcessError
+from subprocess import check_call, check_output, CalledProcessError
 
 # Import certifi for SSL certificate handling
 try:
@@ -256,6 +256,9 @@ class BuildValkey(build):
     global REDIS_SERVER_METADATA
 
     def _remove_legacy_redis_binaries(self):
+        if self.dry_run:
+            return
+
         directories = (
             os.path.join(BASEPATH, 'redislite', 'bin'),
             self.build_scripts,
@@ -327,7 +330,7 @@ class BuildValkey(build):
         def _compile():
             print('*' * 80)
             print(os.getcwd())
-            call(cmd, cwd=VALKEY_PATH)
+            check_call(cmd, cwd=VALKEY_PATH)
             print('*' * 80)
 
         self.execute(_compile, [], 'compiling valkey')

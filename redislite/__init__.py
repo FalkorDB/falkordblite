@@ -110,27 +110,20 @@ def _ensure_binaries():
         for v in [(__import__('sys').version_info.major, __import__('sys').version_info.minor)]
     ]
     build_dirs.append(os.path.join(base_dir, 'build', 'scripts'))
-    
-    for build_dir in build_dirs:
-        if not os.path.exists(build_dir):
+
+    import shutil
+    for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
+        dst = os.path.join(bin_dir, binary)
+        if os.path.exists(dst):
             continue
-        
-        valkey_server = os.path.join(build_dir, 'valkey-server')
-        falkordb_so = os.path.join(build_dir, 'falkordb.so')
-        
-        if os.path.exists(valkey_server) and os.path.exists(falkordb_so):
-            # Create bin directory
+        for build_dir in build_dirs:
+            src = os.path.join(build_dir, binary)
+            if not os.path.exists(src):
+                continue
             if not os.path.exists(bin_dir):
                 os.makedirs(bin_dir, 0o755)
-            
-            # Copy binaries
-            import shutil
-            for binary in ['valkey-server', 'valkey-cli', 'falkordb.so']:
-                src = os.path.join(build_dir, binary)
-                dst = os.path.join(bin_dir, binary)
-                if os.path.exists(src) and not os.path.exists(dst):
-                    shutil.copy2(src, dst)
-                    os.chmod(dst, 0o700)
+            shutil.copy2(src, dst)
+            os.chmod(dst, 0o700)
             break
 
 try:

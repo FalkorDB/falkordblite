@@ -290,6 +290,16 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                 self.assertFalse((path / 'redis-cli').exists())
                 self.assertTrue((path / 'valkey-server').exists())
 
+            for path in (source_bin, build_scripts, build_lib_bin):
+                (path / 'redis-server').write_text('legacy binary')
+                (path / 'redis-cli').write_text('legacy binary')
+            command.dry_run = True
+            with patch.object(setup, 'BASEPATH', directory):
+                command._remove_legacy_redis_binaries()
+            for path in (source_bin, build_scripts, build_lib_bin):
+                self.assertTrue((path / 'redis-server').exists())
+                self.assertTrue((path / 'redis-cli').exists())
+
     def test_editable_install_repairs_missing_valkey_cli(self):
         import redislite
 
@@ -302,6 +312,10 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             build_scripts.mkdir(parents=True)
             (bin_dir / 'valkey-server').write_bytes(b'existing server')
             (bin_dir / 'falkordb.so').write_bytes(b'existing module')
+            versioned_build = root / 'build' / 'scripts-3.12'
+            versioned_build.mkdir(parents=True)
+            (versioned_build / 'valkey-server').write_bytes(b'versioned server')
+            (versioned_build / 'falkordb.so').write_bytes(b'versioned module')
             for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
                 (build_scripts / binary).write_bytes(f'built {binary}'.encode())
 
@@ -312,6 +326,29 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
 
             self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
             self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o700)
+
+    def test_valkey_compile_failure_stops_binary_copy(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            command = setup.BuildValkey(Distribution())
+            command.build_scripts = directory
+            command.build_lib = directory
+            command.verbose = 0
+            command.dry_run = False
+
+            with patch.object(setup.build, 'run'), \
+                    patch.object(command, '_remove_legacy_redis_binaries'), \
+                    patch.object(command, 'execute',
+                                 side_effect=lambda function, args, message: function(*args)), \
+                    patch.object(command, 'mkpath'), \
+                    patch.object(setup, 'VALKEY_PATH', directory), \
+                    patch.object(setup, 'check_call',
+                                 side_effect=setup.CalledProcessError(2, ['make'])), \
+                    patch.object(command, 'copy_file') as copy_file:
+                with self.assertRaises(setup.CalledProcessError):
+                    command.run()
+
+            copy_file.assert_not_called()
 
     def test_editable_build_copies_binaries_with_owner_only_permissions(self):
         setup = load_setup()
