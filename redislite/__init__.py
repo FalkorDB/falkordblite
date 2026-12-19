@@ -112,6 +112,7 @@ def _ensure_binaries():
     build_dirs.append(os.path.join(base_dir, 'build', 'scripts'))
 
     import shutil
+    import tempfile
     for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
         dst = os.path.join(bin_dir, binary)
         if os.path.exists(dst):
@@ -122,8 +123,15 @@ def _ensure_binaries():
                 continue
             if not os.path.exists(bin_dir):
                 os.makedirs(bin_dir, 0o755)
-            shutil.copy2(src, dst)
-            os.chmod(dst, 0o700)
+            fd, temp_path = tempfile.mkstemp(dir=bin_dir, prefix=f'.{binary}.')
+            os.close(fd)
+            try:
+                shutil.copy2(src, temp_path)
+                os.chmod(temp_path, 0o750)
+                os.replace(temp_path, dst)
+            finally:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
             break
 
 try:

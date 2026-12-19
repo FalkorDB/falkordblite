@@ -322,10 +322,18 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             version_info = type('VersionInfo', (), {'major': 3, 'minor': 12})()
             with patch.object(redislite, '__file__', str(package / '__init__.py')), \
                     patch.object(sys, 'version_info', version_info):
+                def fail_after_partial_copy(source, destination):
+                    Path(destination).write_bytes(b'partial')
+                    raise OSError('copy interrupted')
+
+                with patch('shutil.copy2', side_effect=fail_after_partial_copy), \
+                        self.assertRaises(OSError):
+                    redislite._ensure_binaries()
+                self.assertFalse((bin_dir / 'valkey-cli').exists())
                 redislite._ensure_binaries()
 
             self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
-            self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o700)
+            self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o750)
 
     def test_valkey_compile_failure_stops_binary_copy(self):
         setup = load_setup()
@@ -343,14 +351,14 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
                     patch.object(command, 'mkpath'), \
                     patch.object(setup, 'VALKEY_PATH', directory), \
                     patch.object(setup, 'check_call',
-                                 side_effect=setup.CalledProcessError(2, ['make'])), \
+                                 side_effect=subprocess.CalledProcessError(2, ['make'])), \
                     patch.object(command, 'copy_file') as copy_file:
-                with self.assertRaises(setup.CalledProcessError):
+                with self.assertRaises(subprocess.CalledProcessError):
                     command.run()
 
             copy_file.assert_not_called()
 
-    def test_editable_build_copies_binaries_with_owner_only_permissions(self):
+    def test_editable_build_copies_binaries_with_group_access(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -367,7 +375,7 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
 
             for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
                 mode = (root / 'redislite' / 'bin' / binary).stat().st_mode & 0o777
-                self.assertEqual(mode, 0o700)
+                self.assertEqual(mode, 0o750)
 
     def test_arm_macos_wheels_do_not_claim_intel_support(self):
         setup = load_setup()
