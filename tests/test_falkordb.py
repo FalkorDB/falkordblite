@@ -87,6 +87,29 @@ class TestFalkorDBClient(unittest.TestCase):
                 import shutil
                 shutil.rmtree(temp_dir)
 
+    def test_open_database_saved_by_redis(self):
+        """A database written by the Redis-based releases opens and is upgraded"""
+        fixture = os.path.join(os.path.dirname(__file__), 'data', 'redis-8.10.2.rdb')
+        temp_dir = tempfile.mkdtemp()
+        db_file = os.path.join(temp_dir, 'falkordb.db')
+        shutil.copy(fixture, db_file)
+        try:
+            db = FalkorDB(dbfilename=db_file)
+            result = db.select_graph('social').ro_query(
+                'MATCH (a:Person)-[k:KNOWS]->(b:Person) '
+                'RETURN a.name, a.age, k.since, b.name, b.age'
+            )
+            self.assertEqual(result.result_set, [['Alice', 30, 2020, 'Bob', 25]])
+            self.assertEqual(db.client.get('plain'), 'value')
+            self.assertEqual(db.client.hgetall('h'), {'f': 'v'})
+
+            db.client.save()
+            with open(db_file, 'rb') as rdb:
+                self.assertEqual(rdb.read(6), b'VALKEY')
+            db.close()
+        finally:
+            shutil.rmtree(temp_dir)
+
     def test_udf_load_and_call(self):
         """Test loading and calling a User Defined Function (UDF)"""
         temp_dir = tempfile.mkdtemp()

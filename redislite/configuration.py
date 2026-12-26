@@ -43,6 +43,8 @@ DEFAULT_REDIS_SETTINGS = {
     'tcp-keepalive': '0',
     'rdbcompression': 'yes',
     'rdbchecksum': 'yes',
+    # Load databases saved by the Redis-based releases (RDB format 12+).
+    'rdb-version-check': 'relaxed',
     'slave-serve-stale-data': 'yes',
     'slave-read-only': 'yes',
     'repl-disable-tcp-nodelay': 'no',

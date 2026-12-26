@@ -5,7 +5,7 @@ shared:
     PACKAGE_DIRECTORY: redislite
     TOX_ENVLIST: py38,py39,py310,py311
   steps:
-    - postinit_os: build_scripts/update_redis_server.py
+    - postinit_os: build_scripts/update_valkey_server.py
 
 jobs:
   validate_test:

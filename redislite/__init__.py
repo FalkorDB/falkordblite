@@ -2,19 +2,19 @@
 # Copyrights licensed under the New BSD License
 # See the accompanying LICENSE.txt file for terms.
 """
-This module provides access to a redis server using a redis server embedded
-in the module.  It provides enhanced redis bindings that are able to configure
-run, and cleanup a redis server when they are accessed.
+This module provides access to a Valkey server embedded in the module.  It
+provides enhanced redis bindings that are able to configure, run, and cleanup
+the server when they are accessed.
 
 Attributes:
     __version__(str):
         The version of the redislite module.
 
     __redis_executable__(str):
-        The full path to the embedded redis-server executable.
+        The full path to the embedded valkey-server executable.
 
     __redis_server_version__(str):
-        The version of the embedded redis-server built intot he module.
+        The version of the embedded valkey-server built into the module.
 
     __git_source_url__(str):
         The github web url for the source code used to generate this module.
@@ -94,53 +94,59 @@ if os.path.exists(_metadata_file):  # pragma: no cover
 
 # Auto-copy binaries from build directory for editable installs
 def _ensure_binaries():
-    """Ensure redis-server and falkordb.so are in redislite/bin/ for editable installs"""
+    """Ensure Valkey binaries and falkordb.so are in redislite/bin/ for editable installs."""
     bin_dir = os.path.join(os.path.dirname(__file__), 'bin')
     
-    # Check if binaries already exist
-    if os.path.exists(os.path.join(bin_dir, 'redis-server')) and \
-       os.path.exists(os.path.join(bin_dir, 'falkordb.so')):
+    def has(directory, *binaries):
+        return all(os.path.exists(os.path.join(directory, b)) for b in binaries)
+
+    # The server and the module must come from the same build.
+    pair = ('valkey-server', 'falkordb.so')
+    if has(bin_dir, *pair, 'valkey-cli'):
         return  # All good
-    
-    # Try to find and copy from build directory
+
     base_dir = os.path.dirname(os.path.dirname(__file__))
+    python_version = __import__('sys').version_info
     build_dirs = [
-        os.path.join(base_dir, 'build', f'scripts-{v[0]}.{v[1]}') 
-        for v in [(__import__('sys').version_info.major, __import__('sys').version_info.minor)]
+        os.path.join(base_dir, 'build', f'scripts-{python_version.major}.{python_version.minor}'),
+        os.path.join(base_dir, 'build', 'scripts'),
     ]
-    build_dirs.append(os.path.join(base_dir, 'build', 'scripts'))
-    
-    for build_dir in build_dirs:
-        if not os.path.exists(build_dir):
-            continue
-        
-        redis_server = os.path.join(build_dir, 'redis-server')
-        falkordb_so = os.path.join(build_dir, 'falkordb.so')
-        
-        if os.path.exists(redis_server) and os.path.exists(falkordb_so):
-            # Create bin directory
-            if not os.path.exists(bin_dir):
-                os.makedirs(bin_dir, 0o755)
-            
-            # Copy binaries
-            import shutil
-            for binary in ['redis-server', 'redis-cli', 'falkordb.so']:
-                src = os.path.join(build_dir, binary)
-                dst = os.path.join(bin_dir, binary)
-                if os.path.exists(src) and not os.path.exists(dst):
-                    shutil.copy2(src, dst)
-                    os.chmod(dst, 0o755)
-            break
+
+    # Replace the pair unless both are there; the CLI can come from any build.
+    sources = {}
+    pair_dir = None
+    if not has(bin_dir, *pair):
+        pair_dir = next((d for d in build_dirs if has(d, *pair)), None)
+        if pair_dir is None:
+            return
+        sources.update((binary, pair_dir) for binary in pair)
+    if pair_dir or not has(bin_dir, 'valkey-cli'):
+        cli_dirs = [pair_dir, *build_dirs] if pair_dir else build_dirs
+        cli_dir = next((d for d in cli_dirs if has(d, 'valkey-cli')), None)
+        if cli_dir:
+            sources['valkey-cli'] = cli_dir
+    if not sources:
+        return
+
+    import shutil
+    import tempfile
+    os.makedirs(bin_dir, 0o755, exist_ok=True)
+    # Copy everything before replacing anything, so a failed copy changes nothing.
+    with tempfile.TemporaryDirectory(dir=bin_dir, prefix='.install-') as staging:
+        for binary, build_dir in sources.items():
+            shutil.copy2(os.path.join(build_dir, binary), os.path.join(staging, binary))
+        for binary in sources:
+            os.replace(os.path.join(staging, binary), os.path.join(bin_dir, binary))
 
 try:
     _ensure_binaries()
 except Exception:  # pragma: no cover
     pass  # Don't fail import if binary copy fails
 
-if os.path.exists(os.path.join(os.path.dirname(__file__), "bin/redis-server")):
+if os.path.exists(os.path.join(os.path.dirname(__file__), "bin/valkey-server")):
     __redis_executable__ = os.path.join(
         os.path.dirname(__file__),
-        'bin/redis-server'
+        'bin/valkey-server'
     )  # pragma: no cover
 
 # Check for FalkorDB module in multiple locations
