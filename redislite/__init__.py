@@ -112,23 +112,30 @@ def _ensure_binaries():
         os.path.join(base_dir, 'build', 'scripts'),
     ]
 
-    # Only the CLI may be repaired by itself; otherwise replace the whole set.
-    needed = ('valkey-cli',) if has(bin_dir, *pair) else pair
-    build_dir = next((d for d in build_dirs if has(d, *needed)), None)
-    if build_dir is None:
+    # Replace the pair unless both are there; the CLI can come from any build.
+    sources = {}
+    pair_dir = None
+    if not has(bin_dir, *pair):
+        pair_dir = next((d for d in build_dirs if has(d, *pair)), None)
+        if pair_dir is None:
+            return
+        sources.update((binary, pair_dir) for binary in pair)
+    if pair_dir or not has(bin_dir, 'valkey-cli'):
+        cli_dirs = [pair_dir, *build_dirs] if pair_dir else build_dirs
+        cli_dir = next((d for d in cli_dirs if has(d, 'valkey-cli')), None)
+        if cli_dir:
+            sources['valkey-cli'] = cli_dir
+    if not sources:
         return
-    binaries = list(needed)
-    if needed == pair and has(build_dir, 'valkey-cli'):
-        binaries.append('valkey-cli')
 
     import shutil
     import tempfile
     os.makedirs(bin_dir, 0o755, exist_ok=True)
     # Copy everything before replacing anything, so a failed copy changes nothing.
     with tempfile.TemporaryDirectory(dir=bin_dir, prefix='.install-') as staging:
-        for binary in binaries:
+        for binary, build_dir in sources.items():
             shutil.copy2(os.path.join(build_dir, binary), os.path.join(staging, binary))
-        for binary in binaries:
+        for binary in sources:
             os.replace(os.path.join(staging, binary), os.path.join(bin_dir, binary))
 
 try:

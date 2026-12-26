@@ -361,6 +361,9 @@ class RedisMixin(object):
         """
         message = 'The valkey-server process exited while starting with database %s' % self.db
         logfile = self.server_config.get('logfile') or getattr(self, 'logfile', None)
+        if logfile:
+            # The server changes to the database directory before it logs there.
+            logfile = os.path.join(self.dbdir, logfile)
         log_lines = []
         if logfile and os.path.isfile(logfile):
             with open(logfile, errors='replace') as log_handle:

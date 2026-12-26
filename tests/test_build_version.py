@@ -384,6 +384,32 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
             self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o755)
 
+    def test_editable_install_finds_cli_missing_from_the_chosen_build(self):
+        import redislite
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            versioned = root / 'build' / 'scripts-3.12'
+            unversioned = root / 'build' / 'scripts'
+            for path in (versioned, unversioned):
+                path.mkdir(parents=True)
+                for binary in ('valkey-server', 'falkordb.so'):
+                    (path / binary).write_text(path.name)
+            (unversioned / 'valkey-cli').write_text('scripts')
+
+            version_info = type('VersionInfo', (), {'major': 3, 'minor': 12})()
+            with patch.object(redislite, '__file__',
+                              str(root / 'redislite' / '__init__.py')), \
+                    patch.object(sys, 'version_info', version_info):
+                redislite._ensure_binaries()
+
+            bin_dir = root / 'redislite' / 'bin'
+            self.assertEqual(
+                {path.name: path.read_text() for path in bin_dir.iterdir()},
+                {'valkey-server': 'scripts-3.12', 'falkordb.so': 'scripts-3.12',
+                 'valkey-cli': 'scripts'}
+            )
+
     def test_editable_install_does_not_mix_builds(self):
         import redislite
 

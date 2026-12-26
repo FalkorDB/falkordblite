@@ -306,7 +306,8 @@ class TestRedisliteClient(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             db_file = os.path.join(directory, 'stream.db')
             shutil.copy(fixture, db_file)
-            for serverconfig in ({}, {'logfile': os.path.join(directory, 'server.log')}):
+            for serverconfig in ({}, {'logfile': os.path.join(directory, 'server.log')},
+                                 {'logfile': 'relative.log'}):
                 with self.subTest(serverconfig=serverconfig):
                     with self.assertRaises(RedisLiteServerStartError) as caught:
                         redislite.Redis(db_file, serverconfig=serverconfig)
