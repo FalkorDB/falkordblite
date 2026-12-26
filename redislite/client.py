@@ -24,6 +24,7 @@ import tempfile
 import time
 import sys
 import weakref
+from collections import deque
 from . import configuration
 from . import __redis_executable__
 from . import __falkordb_module__
@@ -305,7 +306,8 @@ class RedisMixin(object):
 
         Raises
         ------
-        RedisLiteServerStartError - Server start timed out
+        RedisLiteServerStartError - Server start timed out, or the server
+            exited while starting (for example on a database it can't load)
         """
         timeout = True
         for i in range(0, self.start_timeout * 10):
@@ -315,12 +317,65 @@ class RedisMixin(object):
                 break
             except redis.BusyLoadingError:
                 pass
+            except redis.AuthenticationError:
+                raise
+            except redis.ConnectionError as error:
+                # The server daemonizes and opens its socket before it loads the
+                # database, so a failed load only shows up here.
+                if not self._server_exited():
+                    raise
+                raise RedisLiteServerStartError(
+                    self._server_exit_message()
+                ) from error
             time.sleep(.1)
         if timeout:  # pragma: no cover
             raise RedisLiteServerStartError(
                 'The valkey-server process failed to start; unreachable after '
                 '{0} seconds'.format(self.start_timeout)
             )
+
+    def _server_exited(self, timeout=1.0):
+        """
+        Check if the server process is gone, allowing it a moment to finish
+        exiting after it dropped the connection.
+        :return:
+        """
+        end_time = time.time() + timeout
+        while True:
+            pid = self.pid
+            try:
+                # An exited daemon stays a zombie if nothing reaps it, which is
+                # common in containers.
+                if not pid or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE:
+                    return True
+            except psutil.NoSuchProcess:
+                return True
+            if time.time() >= end_time:
+                return False
+            time.sleep(.05)
+
+    def _server_exit_message(self):
+        """
+        Describe why the server exited, using the end of its log.
+        :return:
+        """
+        message = 'The valkey-server process exited while starting with database %s' % self.db
+        logfile = self.server_config.get('logfile') or getattr(self, 'logfile', None)
+        log_lines = []
+        if logfile and os.path.isfile(logfile):
+            with open(logfile, errors='replace') as log_handle:
+                log_lines = [line.rstrip() for line in deque(log_handle, maxlen=10)]
+        log_tail = '\n'.join(log_lines)
+        if "Can't handle foreign type" in log_tail or 'The RDB file contains' in log_tail:
+            message += (
+                '. The file holds data this server cannot load; if an earlier '
+                'FalkorDBLite release saved it, see "Upgrading a database from '
+                'FalkorDBLite 0.14.0 and earlier" in the README: '
+                'https://github.com/FalkorDB/falkordblite#readme'
+            )
+        if log_tail:
+            message += '\nEnd of the server log (%s):\n%s' % (logfile, log_tail)
+        return message
 
     def _is_redis_running(self):
         """

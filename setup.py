@@ -166,8 +166,11 @@ def ensure_build_sources():
                 f'FalkorDB module does not match requested build {expected_module}'
             )
 
+    # Only the owner may chmod, so leave an already executable module alone: it
+    # can belong to root after a containerized wheel build.
     module_mode = stat.S_IMODE(module_path.stat().st_mode)
-    module_path.chmod(module_mode | stat.S_IXUSR)
+    if not module_mode & stat.S_IXUSR:
+        module_path.chmod(module_mode | stat.S_IXUSR)
 
 
 def get_ssl_context():

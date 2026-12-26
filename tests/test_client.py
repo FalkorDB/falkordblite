@@ -16,7 +16,9 @@ import stat
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from redis.exceptions import ConnectionError
+from redislite.client import RedisLiteServerStartError
 
 
 logger = logging.getLogger(__name__)
@@ -292,6 +294,32 @@ class TestRedisliteClient(unittest.TestCase):
         """
         with self.assertRaises(ConnectionError):
             redislite.Redis(port=1).keys()
+
+    def test_unloadable_database_reports_server_log(self):
+        """
+        A stream saved by the Redis-based 0.14.0 release can't be loaded; the
+        error has to say so.
+        """
+        fixture = os.path.join(
+            os.path.dirname(__file__), 'data', 'redis-8.10.2-stream.rdb'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            db_file = os.path.join(directory, 'stream.db')
+            shutil.copy(fixture, db_file)
+            for serverconfig in ({}, {'logfile': os.path.join(directory, 'server.log')}):
+                with self.subTest(serverconfig=serverconfig):
+                    with self.assertRaises(RedisLiteServerStartError) as caught:
+                        redislite.Redis(db_file, serverconfig=serverconfig)
+                    message = str(caught.exception)
+                    self.assertIn(db_file, message)
+                    self.assertIn("Can't handle foreign type", message)
+                    self.assertIn('Upgrading a database', message)
+
+    def test_connection_error_from_running_server_is_not_replaced(self):
+        r = redislite.Redis()
+        with patch.object(r, 'ping', side_effect=ConnectionError('dropped')):
+            with self.assertRaisesRegex(ConnectionError, 'dropped'):
+                r._wait_for_server_start()
 
     def test_shutdown_race_condition(self):
         """

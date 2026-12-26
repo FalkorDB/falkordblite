@@ -107,6 +107,28 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
 
             self.assertEqual(module_path.stat().st_mode & 0o777, 0o740)
 
+    def test_executable_cached_module_is_not_chmodded(self):
+        # A module owned by another user (root, after a container build) can't be.
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            valkey_path = root / 'valkey.submodule'
+            valkey_path.mkdir()
+            (valkey_path / 'FALKORDBLITE_VERSION').write_text(
+                setup.VALKEY_VERSION + '\n', encoding='utf-8'
+            )
+            module_path = root / 'falkordb.so'
+            module_path.write_bytes(b'module')
+            module_path.chmod(0o755)
+            (root / 'falkordb.version').write_text(
+                setup._falkordb_module_marker() + '\n', encoding='utf-8'
+            )
+
+            with patch.object(setup, 'BASEPATH', directory), \
+                    patch.object(setup, 'VALKEY_PATH', str(valkey_path)), \
+                    patch.object(Path, 'chmod', side_effect=PermissionError):
+                setup.ensure_build_sources()
+
     def test_cached_module_of_another_flavor_is_refreshed(self):
         # A cache from before the switch to the RHEL 9 Linux builds holds the generic
         # module under the same release: its marker names no (or another) flavor, so
@@ -264,8 +286,8 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             (package / 'bin' / 'falkordb.so').write_bytes(b'cached module')
             test_data = root / 'tests' / 'data'
             test_data.mkdir(parents=True)
-            shutil.copy2(source / 'tests' / 'data' / 'redis-8.10.2.rdb',
-                         test_data / 'redis-8.10.2.rdb')
+            for name in ('redis-8.10.2.rdb', 'redis-8.10.2-stream.rdb'):
+                shutil.copy2(source / 'tests' / 'data' / name, test_data / name)
 
             subprocess.run(
                 [sys.executable, 'setup.py', 'sdist', '--dist-dir', 'dist'],
@@ -289,6 +311,7 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
             self.assertNotIn('falkordb.version', paths)
             self.assertFalse(any(path.startswith('redislite/bin/') for path in paths))
             self.assertIn('tests/data/redis-8.10.2.rdb', paths)
+            self.assertIn('tests/data/redis-8.10.2-stream.rdb', paths)
 
     def test_legacy_redis_binaries_are_removed_from_build_staging(self):
         setup = load_setup()
@@ -360,6 +383,41 @@ class TestFalkorDBBuildVersion(unittest.TestCase):
 
             self.assertEqual((bin_dir / 'valkey-cli').read_bytes(), b'built valkey-cli')
             self.assertEqual((bin_dir / 'valkey-cli').stat().st_mode & 0o777, 0o755)
+
+    def test_editable_install_does_not_mix_builds(self):
+        import redislite
+
+        pair = ('valkey-server', 'falkordb.so')
+        # (already in bin, in scripts-3.12, in scripts) -> build the pair comes from
+        cases = (
+            ((), ('valkey-server',), pair, 'scripts'),
+            ((), pair, pair, 'scripts-3.12'),
+            (('falkordb.so',), pair, (), 'scripts-3.12'),
+            ((), ('valkey-server',), ('falkordb.so',), None),
+        )
+        version_info = type('VersionInfo', (), {'major': 3, 'minor': 12})()
+        for installed, versioned, unversioned, expected in cases:
+            with self.subTest(installed=installed, versioned=versioned,
+                              unversioned=unversioned), \
+                    tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                bin_dir = root / 'redislite' / 'bin'
+                for path, binaries in ((bin_dir, installed),
+                                       (root / 'build' / 'scripts-3.12', versioned),
+                                       (root / 'build' / 'scripts', unversioned)):
+                    path.mkdir(parents=True)
+                    for binary in binaries:
+                        (path / binary).write_text(path.name)
+
+                with patch.object(redislite, '__file__',
+                                  str(root / 'redislite' / '__init__.py')), \
+                        patch.object(sys, 'version_info', version_info):
+                    redislite._ensure_binaries()
+
+                self.assertEqual(
+                    {path.name: path.read_text() for path in bin_dir.iterdir()},
+                    {binary: expected for binary in pair} if expected else {}
+                )
 
     def test_valkey_compile_failure_stops_binary_copy(self):
         setup = load_setup()

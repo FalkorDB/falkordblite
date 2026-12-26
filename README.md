@@ -170,7 +170,9 @@ for row in result.result_set:
 ### Upgrading a database from FalkorDBLite 0.14.0 and earlier
 
 Releases after 0.14.0 bundle Valkey; earlier releases bundled Redis. A
-database saved by **0.12.0 through 0.14.0** opens directly in the new release;
+database saved by **0.12.0 through 0.14.0** opens directly in the new release,
+unless it holds [Redis data Valkey does not
+support](#redis-data-and-commands-valkey-does-not-support);
 it is converted to Valkey's format on the next save, after which those older
 releases can no longer open it. Back up the database before opening it; restore
 that backup if you need to return to an older release.
@@ -184,25 +186,57 @@ it with the new release. With the database closed, and a Python 3.12 to 3.14
 interpreter:
 
 ```bash
-DB=/path/to/your.db
+(
 set -e
-cp "$DB" "$DB.bak"  # keep a backup
+DB=/path/to/your.db
+if [ -e "$DB.bak" ]; then
+    echo "$DB.bak already exists; move it away first" >&2
+    exit 1
+fi
+work=$(mktemp -d)
+cp "$DB" "$work/upgrade.db"  # convert a copy; $DB stays untouched until the end
 for v in 0.11.0 0.14.0; do
-    python3 -m venv "/tmp/falkordblite-$v"
-    "/tmp/falkordblite-$v/bin/pip" install --quiet "falkordblite==$v"
-    "/tmp/falkordblite-$v/bin/python" -c '
-import os, sys
+    python3 -m venv "$work/venv-$v"
+    "$work/venv-$v/bin/pip" install --quiet "falkordblite==$v"
+    "$work/venv-$v/bin/python" -c '
+import sys
 from redislite.falkordb_client import FalkorDB
-db = FalkorDB(os.path.abspath(sys.argv[1]))
+db = FalkorDB(sys.argv[1])
 db.client.save()
 db.close()
-' "$DB"
+' "$work/upgrade.db"
 done
+cp "$DB" "$DB.bak"  # keep a backup
+cp "$work/upgrade.db" "$DB"
+rm -rf "$work"
+)
 ```
 
+If the conversion fails, your database is unchanged and you can run the block
+again.
+
 This carries over graph data: nodes, relationships, their properties, indexes
-and constraints. Other Redis data in the file is not covered: loading stops if
-it holds a value Valkey cannot read, such as a hash with per-field expiration.
+and constraints. Other Redis data in the file is not covered.
+
+#### Redis data and commands Valkey does not support
+
+The server stops with a `RedisLiteServerStartError` if a database saved by an
+earlier release holds any of these. Export or delete those keys with the earlier
+release before upgrading:
+
+- streams (`XADD`)
+- hashes with per-field expiration (`HEXPIRE`)
+- vector sets (`VADD`)
+- arrays (`ARSET`)
+
+Streams and per-field hash expiration work in new databases. These commands from
+the Redis 8.10.2 server in 0.14.0 are no longer available:
+
+- all vector set commands (`VADD`, `VSIM`, `VREM` and the other `V*` commands)
+- all array commands (`ARSET`, `ARGET` and the other `AR*` commands)
+- `LMOVEM`, `BLMOVEM`, `SDIFFCARD`, `SUNIONCARD`, `DIGEST`, `HIMPORT`
+- `XCFGSET`, `XIDMPRECORD`, `XNACK`
+- `BACKUP`, `HOTKEYS START`, `HOTKEYS STOP`, `TRIMSLOTS`, `CLUSTER MIGRATION`
 
 ## Compatibility
 

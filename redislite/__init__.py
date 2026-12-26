@@ -97,41 +97,39 @@ def _ensure_binaries():
     """Ensure Valkey binaries and falkordb.so are in redislite/bin/ for editable installs."""
     bin_dir = os.path.join(os.path.dirname(__file__), 'bin')
     
-    # Check if binaries already exist
-    if os.path.exists(os.path.join(bin_dir, 'valkey-server')) and \
-       os.path.exists(os.path.join(bin_dir, 'valkey-cli')) and \
-       os.path.exists(os.path.join(bin_dir, 'falkordb.so')):
+    def has(directory, *binaries):
+        return all(os.path.exists(os.path.join(directory, b)) for b in binaries)
+
+    # The server and the module must come from the same build.
+    pair = ('valkey-server', 'falkordb.so')
+    if has(bin_dir, *pair, 'valkey-cli'):
         return  # All good
-    
-    # Try to find and copy from build directory
+
     base_dir = os.path.dirname(os.path.dirname(__file__))
+    python_version = __import__('sys').version_info
     build_dirs = [
-        os.path.join(base_dir, 'build', f'scripts-{v[0]}.{v[1]}') 
-        for v in [(__import__('sys').version_info.major, __import__('sys').version_info.minor)]
+        os.path.join(base_dir, 'build', f'scripts-{python_version.major}.{python_version.minor}'),
+        os.path.join(base_dir, 'build', 'scripts'),
     ]
-    build_dirs.append(os.path.join(base_dir, 'build', 'scripts'))
+
+    # Only the CLI may be repaired by itself; otherwise replace the whole set.
+    needed = ('valkey-cli',) if has(bin_dir, *pair) else pair
+    build_dir = next((d for d in build_dirs if has(d, *needed)), None)
+    if build_dir is None:
+        return
+    binaries = list(needed)
+    if needed == pair and has(build_dir, 'valkey-cli'):
+        binaries.append('valkey-cli')
 
     import shutil
     import tempfile
-    for binary in ('valkey-server', 'valkey-cli', 'falkordb.so'):
-        dst = os.path.join(bin_dir, binary)
-        if os.path.exists(dst):
-            continue
-        for build_dir in build_dirs:
-            src = os.path.join(build_dir, binary)
-            if not os.path.exists(src):
-                continue
-            if not os.path.exists(bin_dir):
-                os.makedirs(bin_dir, 0o755)
-            fd, temp_path = tempfile.mkstemp(dir=bin_dir, prefix=f'.{binary}.')
-            os.close(fd)
-            try:
-                shutil.copy2(src, temp_path)
-                os.replace(temp_path, dst)
-            finally:
-                if os.path.exists(temp_path):
-                    os.remove(temp_path)
-            break
+    os.makedirs(bin_dir, 0o755, exist_ok=True)
+    # Copy everything before replacing anything, so a failed copy changes nothing.
+    with tempfile.TemporaryDirectory(dir=bin_dir, prefix='.install-') as staging:
+        for binary in binaries:
+            shutil.copy2(os.path.join(build_dir, binary), os.path.join(staging, binary))
+        for binary in binaries:
+            os.replace(os.path.join(staging, binary), os.path.join(bin_dir, binary))
 
 try:
     _ensure_binaries()
