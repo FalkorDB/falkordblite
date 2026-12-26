@@ -169,7 +169,7 @@ for row in result.result_set:
 
 ### Upgrading a database from FalkorDBLite 0.14.0 and earlier
 
-Releases after 0.14.0 bundle Valkey; earlier releases bundled Redis. A
+Releases from 1.0.0 on bundle Valkey; earlier releases bundled Redis. A
 database saved by **0.12.0 through 0.14.0** opens directly in the new release,
 unless it holds [Redis data Valkey does not
 support](#redis-data-and-commands-valkey-does-not-support);
